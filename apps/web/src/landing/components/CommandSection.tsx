@@ -24,7 +24,7 @@ export function CommandSection() {
   const [displayText, setDisplayText] = useState('');
   const [typing, setTyping] = useState(true);
   const [showAgents, setShowAgents] = useState(false);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout>>();
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const { ref, visible } = useReveal<HTMLDivElement>();
 
   useEffect(() => {

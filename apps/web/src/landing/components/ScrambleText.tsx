@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { ElementType } from 'react';
 import { usePrefersReducedMotion } from '../hooks';
 
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$%&';
@@ -10,7 +11,7 @@ interface Props {
   framesPerChar?: number;
   className?: string;
   style?: React.CSSProperties;
-  as?: keyof JSX.IntrinsicElements;
+  as?: ElementType;
 }
 
 export function ScrambleText({
