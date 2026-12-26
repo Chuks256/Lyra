@@ -348,9 +348,18 @@ export function OnboardingGate({ onClose, onNavigateToApp }: Props) {
               Start Lyra.
             </h1>
             <p style={{ color: 'var(--ly-subtle)', margin: '0 0 36px', fontSize: 16, lineHeight: 1.5 }}>
-              Run this command in your terminal, then open the app.
+              Run these commands in your terminal, then open the app.
             </p>
-            <CopyPill text="lyra --start" large />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ly-subtle)', marginBottom: 8, letterSpacing: '0.03em' }}>Install</div>
+                <CopyPill text="npm install -g --allow-scripts=better-sqlite3 lyra-engine" />
+              </div>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ly-subtle)', marginBottom: 8, letterSpacing: '0.03em' }}>Start</div>
+                <CopyPill text="lyra --start" large />
+              </div>
+            </div>
             <div style={{ marginTop: 40, display: 'flex', justifyContent: 'space-between', gap: 12 }}>
               <button onClick={() => go(1)} style={ghostBtn}>Back</button>
               <button onClick={onNavigateToApp} style={primaryBtn}>Open Lyra</button>

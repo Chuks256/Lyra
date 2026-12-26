@@ -2,7 +2,7 @@ import { useReveal } from '../hooks';
 import { ScrollRevealText } from './ScrollRevealText';
 
 const STEPS = [
-  { title: 'Install', code: 'npm install -g lyra-engine' },
+  { title: 'Install', code: 'npm install -g --allow-scripts=better-sqlite3 lyra-engine' },
   { title: 'Start', code: 'lyra --start' },
   { title: 'Open', code: 'http://localhost:4000' },
 ];
