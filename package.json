@@ -1,0 +1,24 @@
+{
+  "name": "lyra",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lyra - Local-first AI inference engine",
+  "type": "module",
+  "scripts": {
+    "start": "node packages/cli/dist/cli.js dev",
+    "build": "pnpm -r build",
+    "build:web": "cd apps/web && npm run build",
+    "dev": "node packages/cli/dist/cli.js dev",
+    "test": "pnpm -r test",
+    "clean": "pnpm -r exec -- rm -rf dist"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.17.19",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=9"
+  }
+}

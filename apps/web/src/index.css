@@ -1,0 +1,318 @@
+@import "tailwindcss";
+
+/* ── Light theme — warm parchment ─────────────────── */
+:root {
+  --sidebar-bg:    #fdf9f6;
+  --bg-primary:    #fdf9f6;
+  --bg-secondary:  #f5f0eb;
+  --bg-tertiary:   #ede7e0;
+  --bg-hover:      rgba(120, 80, 40, 0.06);
+  --bg-active:     rgba(120, 80, 40, 0.10);
+  --text-primary:  #1c1410;
+  --text-secondary:#6b5e54;
+  --text-tertiary: #a3948a;
+  --border:        #ddd5cc;
+  --border-light:  #ede7e0;
+  --accent: #0071e3;
+  --accent-hover: #0077ed;
+  --accent-text: #ffffff;
+  --success: #28cd41;
+  --warning: #ff9f0a;
+  --error: #ff3b30;
+  --shadow-sm: 0 1px 3px rgba(100, 60, 20, 0.07), 0 1px 2px rgba(100, 60, 20, 0.04);
+  --shadow-md: 0 4px 16px rgba(100, 60, 20, 0.09), 0 1px 4px rgba(100, 60, 20, 0.05);
+  --shadow-lg: 0 12px 32px rgba(100, 60, 20, 0.11), 0 2px 8px rgba(100, 60, 20, 0.06);
+  --radius-sm: 7px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  /* ── Responsive layout ── */
+  --view-max: clamp(720px, 78vw, 1140px);
+  --view-pad: clamp(24px, 4vw, 60px);
+  --chat-max: clamp(600px, 68vw, 820px);
+  color-scheme: light;
+}
+
+/* ── Dark theme — pure black warm ─────────────────── */
+[data-theme="dark"] {
+  --sidebar-bg:    #000000;
+  --bg-primary:    #000000;
+  --bg-secondary:  #0d0b09;
+  --bg-tertiary:   #1a1612;
+  --bg-hover:      rgba(255, 240, 220, 0.055);
+  --bg-active:     rgba(255, 240, 220, 0.09);
+  --text-primary:  #f5f0eb;
+  --text-secondary:#a89f97;
+  --text-tertiary: #5c5450;
+  --border:        #1e1a16;
+  --border-light:  #141210;
+  --accent: #0a84ff;
+  --accent-hover: #409cff;
+  --accent-text: #ffffff;
+  --success: #32d74b;
+  --warning: #ffd60a;
+  --error: #ff453a;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.8);
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.9), 0 1px 4px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.95), 0 2px 8px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+
+/* ── Reset ─────────────────────────────────────────── */
+* { box-sizing: border-box; }
+
+html, body, #root {
+  margin: 0; padding: 0;
+  height: 100%; width: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--bg-primary);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+#root { display: flex; flex-direction: column; }
+
+/* ── Scrollbar ─────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-tertiary); }
+
+/* ── Streaming cursor ──────────────────────────────── */
+@keyframes cursor-blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+.streaming-cursor::after {
+  content: '▋';
+  animation: cursor-blink 0.9s infinite;
+  color: var(--accent);
+  font-size: 0.85em;
+}
+
+/* ── Apple-style keyframes ─────────────────────────── */
+
+@keyframes lyra-breathe {
+  0%, 100% { transform: scale(1); }
+  50%       { transform: scale(1.06); }
+}
+
+@keyframes lyra-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes lyra-pop-in {
+  0%   { opacity: 0; transform: scale(0.86) translateY(8px); }
+  65%  { transform: scale(1.03) translateY(-1px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes lyra-slide-in {
+  from { opacity: 0; transform: translateX(-10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes lyra-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes lyra-ring-pulse {
+  0%   { box-shadow: 0 0 0 0 var(--accent); opacity: 1; }
+  70%  { box-shadow: 0 0 0 5px transparent; opacity: 0; }
+  100% { box-shadow: 0 0 0 0 transparent; opacity: 0; }
+}
+
+@keyframes lyra-shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position:  200% center; }
+}
+
+@keyframes lyra-modal-in {
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes lyra-fade-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+
+#lyra-reload-overlay {
+  position: fixed; inset: 0; z-index: 999999;
+  background: var(--bg-primary);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.32s cubic-bezier(0.4, 0, 1, 1);
+}
+#lyra-reload-overlay.active {
+  opacity: 1; pointer-events: all;
+}
+
+@keyframes gradient-shift {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes lyra-slide-in-right {
+  from { opacity: 0; transform: translateX(16px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes blue-light-breathe {
+  0%, 100% { opacity: 0.55; transform: scaleX(1)    scaleY(1); }
+  50%       { opacity: 0.9;  transform: scaleX(1.04) scaleY(1.12); }
+}
+
+@keyframes blue-light-sweep {
+  0%   { background-position: -100% 0; }
+  100% { background-position: 200%  0; }
+}
+
+/* ── Blue listening light ──────────────────────────── */
+.lyra-listen-glow {
+  position: absolute;
+  bottom: -1px; left: 0; right: 0;
+  height: 70%;
+  pointer-events: none;
+  background: radial-gradient(ellipse 80% 60% at 50% 100%,
+    rgba(10, 132, 255, 0.28) 0%,
+    rgba(10, 132, 255, 0.10) 45%,
+    transparent 72%
+  );
+  animation: blue-light-breathe 2.4s ease-in-out infinite;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.lyra-listen-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgba(10, 132, 255, 0.07) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: blue-light-sweep 2.8s ease-in-out infinite;
+  border-radius: var(--radius-lg);
+}
+
+/* ── Utility classes ───────────────────────────────── */
+.lyra-anim-fade-up  { animation: lyra-fade-up  0.28s cubic-bezier(0.25, 0.46, 0.45, 0.94) both; }
+.lyra-anim-pop-in   { animation: lyra-pop-in   0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+.lyra-anim-slide-in { animation: lyra-slide-in 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94) both; }
+
+/* ── Responsive view shell ─────────────────────────── */
+.lyra-view {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--view-pad);
+  animation: lyra-fade-up 0.25s ease both;
+}
+.lyra-view-inner {
+  max-width: var(--view-max);
+  margin: 0 auto;
+  width: 100%;
+}
+/* Auto-reflow card grid: 1 col → 2 col at ~900px content width */
+.lyra-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 10px;
+}
+
+/* ── Wider sidebar on large viewports ─────────────── */
+@media (min-width: 1400px) {
+  :root {
+    --sidebar-expanded-width: 260px;
+  }
+}
+
+/* ── Spinner ───────────────────────────────────────── */
+.lyra-spinner {
+  display: inline-block;
+  width: 16px; height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: lyra-spin 0.72s linear infinite;
+  flex-shrink: 0;
+}
+.lyra-spinner-sm { width: 12px; height: 12px; border-width: 1.5px; }
+.lyra-spinner-lg { width: 22px; height: 22px; border-width: 2.5px; }
+
+/* ── Code blocks ───────────────────────────────────── */
+pre {
+  font-family: 'SF Mono', 'Fira Code', 'Fira Mono', monospace;
+  font-size: 13px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+
+code {
+  font-family: 'SF Mono', 'Fira Code', 'Fira Mono', monospace;
+  font-size: 13px;
+  background: var(--bg-tertiary);
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+pre code { background: none; padding: 0; }
+
+/* ── Form resets ───────────────────────────────────── */
+textarea {
+  font-family: inherit; font-size: inherit;
+  resize: none; outline: none; border: none; background: none;
+}
+
+@keyframes lyra-placeholder-shimmer {
+  0%   { background-position: -300% center; }
+  100% { background-position:  300% center; }
+}
+
+textarea.lyra-composer::placeholder {
+  background: linear-gradient(
+    105deg,
+    var(--text-tertiary) 20%,
+    color-mix(in srgb, var(--accent) 55%, var(--text-tertiary)) 48%,
+    var(--text-tertiary) 76%
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: lyra-placeholder-shimmer 4.5s ease-in-out infinite;
+}
+
+button {
+  cursor: pointer; border: none; background: none;
+  font-family: inherit; font-size: inherit;
+}
+
+button:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* ── Theme transition ──────────────────────────────── */
+*, *::before, *::after {
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-duration: 0.2s;
+  transition-timing-function: ease;
+}
+/* Exclude animation/transform from blanket transition */
+img, svg, .no-transition,
+[style*="animation"] {
+  transition: none !important;
+}

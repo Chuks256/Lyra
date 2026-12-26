@@ -1,0 +1,33 @@
+{
+  "name": "@lyra/api",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && node --test dist/test/api.test.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.13.7",
+    "@lyra/adapters": "workspace:*",
+    "@lyra/agents": "workspace:*",
+    "@lyra/core": "workspace:*",
+    "@lyra/shared": "workspace:*",
+    "@lyra/tools": "workspace:*",
+    "better-sqlite3": "^9.4.3",
+    "hono": "^4.6.14",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.8",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.3.3"
+  }
+}
