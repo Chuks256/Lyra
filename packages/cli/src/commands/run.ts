@@ -36,6 +36,59 @@ function findMonorepoWeb(): string | null {
   return null;
 }
 
+function openPWA(url: string): void {
+  if (process.platform === 'darwin') {
+    // 1. Try the installed PWA app by name (Chrome/Edge install it as Lyra.app)
+    const pwa = spawn('open', ['-a', 'Lyra'], { detached: true, stdio: 'pipe' });
+    pwa.on('exit', (code) => {
+      if (code !== 0) {
+        // 2. Try Chrome / Edge in --app mode (looks identical to a PWA window)
+        const chromeBins = [
+          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+          '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+          '/Applications/Chromium.app/Contents/MacOS/Chromium',
+        ];
+        for (const bin of chromeBins) {
+          if (fs.existsSync(bin)) {
+            spawn(bin, [`--app=${url}`], { detached: true, stdio: 'ignore' }).unref();
+            return;
+          }
+        }
+        // 3. Final fallback — default browser
+        spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
+      }
+    });
+    pwa.unref();
+
+  } else if (process.platform === 'win32') {
+    // Try Chrome then Edge in --app mode
+    const chromeBins = [
+      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+      'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+      'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    ];
+    for (const bin of chromeBins) {
+      if (fs.existsSync(bin)) {
+        spawn(bin, [`--app=${url}`], { detached: true, stdio: 'ignore' }).unref();
+        return;
+      }
+    }
+    spawn('cmd', ['/c', 'start', url], { detached: true, stdio: 'ignore' }).unref();
+
+  } else {
+    // Linux — try chromium/chrome in --app mode
+    const chromeBins = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
+    for (const bin of chromeBins) {
+      try {
+        spawn(bin, [`--app=${url}`], { detached: true, stdio: 'ignore' }).unref();
+        return;
+      } catch { /* not found, try next */ }
+    }
+    spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
+  }
+}
+
 export async function runDev(options: { port?: string; host?: string; webPort?: string }): Promise<void> {
   const apiPort = options.port ? parseInt(options.port, 10) : 4000;
   const host = options.host ?? '127.0.0.1';
@@ -79,6 +132,16 @@ export async function runDev(options: { port?: string; host?: string; webPort?: 
       console.log('  ◆ Frontend → not found');
     }
   }
+
+  // ── 4. Open installed PWA ────────────────────────────────────────
+  const appUrl = staticWeb
+    ? `http://${host}:${apiPort}`
+    : `http://localhost:${webPort}`;
+
+  setTimeout(() => {
+    openPWA(appUrl);
+    console.log(`  ◆ Opening  → ${appUrl}`);
+  }, 1200);
 
   console.log('\n  Ready. Press Ctrl+C to stop.\n');
 

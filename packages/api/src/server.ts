@@ -14,6 +14,7 @@ import { StorageManager } from './storage.js';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
+import { spawn } from 'node:child_process';
 import type { Server } from 'node:http';
 
 const startTime = Date.now();
@@ -959,6 +960,8 @@ export class LyraServer {
 
   private staticDir: string | null = null;
 
+  private _ollamaSpawned = false;
+
   private async checkOllama(): Promise<void> {
     try {
       const res = await fetch('http://localhost:11434/api/version', { signal: AbortSignal.timeout(3000) });
@@ -971,11 +974,39 @@ export class LyraServer {
         this.ollamaStatus = { available: false, models: 0, error: 'Ollama responded with an error' };
       }
     } catch {
-      this.ollamaStatus = {
-        available: false, models: 0,
-        error: 'Ollama is not running. Install from https://ollama.com and run `ollama serve`.',
-      };
-      console.log('  ⚠ Ollama not detected — local models unavailable');
+      if (!this._ollamaSpawned) {
+        this._ollamaSpawned = true;
+        console.log('  ◆ Ollama not running — starting it automatically...');
+        try {
+          const child = spawn('ollama', ['serve'], {
+            detached: true,
+            stdio: 'ignore',
+          });
+          child.unref();
+          // Wait up to 5 s for Ollama to become ready
+          for (let i = 0; i < 10; i++) {
+            await new Promise(r => setTimeout(r, 500));
+            try {
+              const ping = await fetch('http://localhost:11434/api/version', { signal: AbortSignal.timeout(1000) });
+              if (ping.ok) {
+                const data = await ping.json() as { version?: string };
+                const ollamaModels = this.discoveredModels.filter(m => m.runtime === 'ollama');
+                this.ollamaStatus = { available: true, version: data.version, models: ollamaModels.length };
+                console.log(`  ◆ Ollama started automatically (${data.version ?? ''})`);
+                return;
+              }
+            } catch { /* still starting */ }
+          }
+          console.log('  ⚠ Ollama started but not yet ready — will retry in 30s');
+          this.ollamaStatus = { available: false, models: 0, error: 'Ollama starting...' };
+        } catch {
+          console.log('  ⚠ Could not start Ollama — is it installed?');
+          this.ollamaStatus = { available: false, models: 0, error: 'Ollama not installed.' };
+        }
+      } else {
+        this.ollamaStatus = { available: false, models: 0, error: 'Ollama not running.' };
+        console.log('  ⚠ Ollama not detected — local models unavailable');
+      }
     }
   }
 
