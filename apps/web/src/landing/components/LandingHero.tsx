@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SplitText } from './SplitText';
+import * as sound from '../soundEngine';
 
 interface Props {
   onLaunch: () => void;
@@ -41,7 +42,7 @@ export function LandingHero({ onLaunch, onNavigateToApp: _onNavigateToApp }: Pro
       </p>
 
       <div className="ly-hero-ctas">
-        <button className="ly-btn ly-btn-primary" onClick={onLaunch}>
+        <button className="ly-btn ly-btn-primary" onClick={() => { sound.uiClick(); onLaunch(); }}>
           Launch Lyra
         </button>
         <a className="ly-btn ly-btn-ghost" href="#story">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useReveal } from '../hooks';
 import { ScrambleText } from './ScrambleText';
+import * as sound from '../soundEngine';
 
 const PROMPTS = [
   'Build a landing page, research competitors, and review the code.',
@@ -38,12 +39,14 @@ export function CommandSection() {
     const type = () => {
       if (i <= prompt.length) {
         setDisplayText(prompt.slice(0, i));
+        if (i > 0) sound.typeKey();
         i++;
         timeoutRef.current = setTimeout(type, 28 + Math.random() * 18);
       } else {
         setTyping(false);
         timeoutRef.current = setTimeout(() => {
           setShowAgents(true);
+          agents.forEach((_, idx) => sound.agentSpawn(idx));
           timeoutRef.current = setTimeout(() => {
             setShowAgents(false);
             timeoutRef.current = setTimeout(() => {
