@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Sidebar } from './components/layout/Sidebar';
 import { MainArea } from './components/layout/MainArea';
@@ -7,6 +7,7 @@ import { InstallGate } from './components/InstallGate';
 import { ContextMenu, type ContextMenuState } from './components/shared/ContextMenu';
 import { getConversations } from './lib/api';
 import { normalizeConversation } from './lib/normalize';
+import { LandingPage } from './landing/LandingPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 10_000, retry: 1 } },
@@ -50,12 +51,52 @@ function AppLayout() {
   );
 }
 
+function AppInner() {
+  return (
+    <InstallGate>
+      <AppLayout />
+    </InstallGate>
+  );
+}
+
+function isStandalone() {
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
+function getRoute(): 'landing' | 'app' {
+  if (typeof window === 'undefined') return 'landing';
+  if (isStandalone()) return 'app';
+  const p = window.location.pathname;
+  if (p === '/' || p === '') return 'landing';
+  return 'app';
+}
+
 function App() {
+  const [route, setRoute] = useState<'landing' | 'app'>(getRoute);
+
+  useEffect(() => {
+    const onPop = () => setRoute(getRoute());
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const navigateToApp = useCallback(() => {
+    if (window.location.pathname !== '/app') {
+      window.history.pushState({}, '', '/app');
+    }
+    setRoute('app');
+  }, []);
+
   return (
     <QueryClientProvider client={queryClient}>
-      <InstallGate>
-        <AppLayout />
-      </InstallGate>
+      {route === 'landing' ? (
+        <LandingPage onNavigateToApp={navigateToApp} />
+      ) : (
+        <AppInner />
+      )}
     </QueryClientProvider>
   );
 }
