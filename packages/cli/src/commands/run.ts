@@ -36,56 +36,44 @@ function findMonorepoWeb(): string | null {
   return null;
 }
 
-function openPWA(url: string): void {
+function openPWA(appUrl: string): void {
   if (process.platform === 'darwin') {
-    // 1. Try the installed PWA app by name (Chrome/Edge install it as Lyra.app)
     const pwa = spawn('open', ['-a', 'Lyra'], { detached: true, stdio: 'pipe' });
     pwa.on('exit', (code) => {
       if (code !== 0) {
-        // 2. Try Chrome / Edge in --app mode (looks identical to a PWA window)
-        const chromeBins = [
-          '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-          '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-          '/Applications/Chromium.app/Contents/MacOS/Chromium',
-        ];
-        for (const bin of chromeBins) {
-          if (fs.existsSync(bin)) {
-            spawn(bin, [`--app=${url}`], { detached: true, stdio: 'ignore' }).unref();
-            return;
-          }
-        }
-        // 3. Final fallback — default browser
-        spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
+        console.log('  ◆ PWA not installed — visit the app URL in your browser and install it first.');
       }
     });
     pwa.unref();
 
   } else if (process.platform === 'win32') {
-    // Try Chrome then Edge in --app mode
-    const chromeBins = [
-      'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-      'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
-      'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-      'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    // Chrome/Edge install PWAs as shortcuts in the Start Menu
+    const startMenuDirs = [
+      path.join(os.homedir(), 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
     ];
-    for (const bin of chromeBins) {
-      if (fs.existsSync(bin)) {
-        spawn(bin, [`--app=${url}`], { detached: true, stdio: 'ignore' }).unref();
-        return;
-      }
+    const shortcut = startMenuDirs
+      .flatMap(dir => ['Lyra.lnk', path.join('Chrome Apps', 'Lyra.lnk'), path.join('Edge Apps', 'Lyra.lnk')]
+        .map(name => path.join(dir, name)))
+      .find(p => fs.existsSync(p));
+
+    if (shortcut) {
+      spawn('cmd', ['/c', 'start', '', shortcut], { detached: true, stdio: 'ignore' }).unref();
+    } else {
+      console.log('  ◆ PWA not installed — visit the app URL in your browser and install it first.');
     }
-    spawn('cmd', ['/c', 'start', url], { detached: true, stdio: 'ignore' }).unref();
 
   } else {
-    // Linux — try chromium/chrome in --app mode
-    const chromeBins = ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'];
-    for (const bin of chromeBins) {
-      try {
-        spawn(bin, [`--app=${url}`], { detached: true, stdio: 'ignore' }).unref();
-        return;
-      } catch { /* not found, try next */ }
+    // Linux — check for a .desktop file created by Chrome/Edge PWA install
+    const desktopCandidates = [
+      path.join(os.homedir(), '.local', 'share', 'applications', 'lyra.desktop'),
+      path.join(os.homedir(), '.local', 'share', 'applications', 'Lyra.desktop'),
+    ];
+    const desktopFile = desktopCandidates.find(p => fs.existsSync(p));
+    if (desktopFile) {
+      spawn('gtk-launch', [path.basename(desktopFile, '.desktop')], { detached: true, stdio: 'ignore' }).unref();
+    } else {
+      console.log('  ◆ PWA not installed — visit the app URL in your browser and install it first.');
     }
-    spawn('xdg-open', [url], { detached: true, stdio: 'ignore' }).unref();
   }
 }
 
@@ -138,10 +126,7 @@ export async function runDev(options: { port?: string; host?: string; webPort?: 
     ? `http://${host}:${apiPort}`
     : `http://localhost:${webPort}`;
 
-  setTimeout(() => {
-    openPWA(appUrl);
-    console.log(`  ◆ Opening  → ${appUrl}`);
-  }, 1200);
+  setTimeout(() => openPWA(appUrl), 1200);
 
   console.log('\n  Ready. Press Ctrl+C to stop.\n');
 

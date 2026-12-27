@@ -2,7 +2,7 @@ import React from 'react';
 import {
   PlusCircle, FolderOpen, Bot, Activity, Cpu, Settings,
   MessageCircle, PanelLeftClose, PanelLeftOpen, Sun, Moon,
-  FolderCode, BarChart2, Trash2,
+  FolderCode, BarChart2, Trash2, Server,
 } from 'lucide-react';
 import { useAppStore, type AppSection } from '../../store/app-store';
 import { LyraLogo } from '../shared/Mascot';
@@ -155,6 +155,7 @@ export const Sidebar: React.FC = () => {
   const navItems: { icon: React.ReactNode; label: string; section: AppSection }[] = [
     { icon: <FolderOpen size={15} />,  label: 'Projects',      section: 'projects'  },
     { icon: <Bot size={15} />,         label: 'Agents',        section: 'agents'    },
+    { icon: <Server size={15} />,      label: 'MCP',           section: 'mcp'       },
     { icon: <Activity size={15} />,    label: 'Running Tasks', section: 'tasks'     },
     { icon: <Cpu size={15} />,         label: 'Models',        section: 'models'    },
     { icon: <FolderCode size={15} />,  label: 'Workspace',     section: 'workspace' },

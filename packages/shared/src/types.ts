@@ -138,3 +138,14 @@ export interface LyraConfig {
   storage: { dataDir: string; };
   security: { allowedOrigins: string[]; requireLocalhost: boolean; };
 }
+
+export interface McpServerConfig {
+  id: string;
+  name: string;
+  command: string;
+  args: string[];
+  env?: Record<string, string>;
+  enabled: boolean;
+  createdAt: number;
+  updatedAt: number;
+}

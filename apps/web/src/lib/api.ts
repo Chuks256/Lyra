@@ -117,3 +117,35 @@ export async function addConversationToProject(projectId: string, conversationId
 export async function removeConversationFromProject(projectId: string, convId: string): Promise<Project> {
   return request(`/v1/projects/${projectId}/conversations/${convId}`, { method: 'DELETE' });
 }
+
+export interface McpServerConfig {
+  id: string;
+  name: string;
+  command: string;
+  args: string[];
+  env?: Record<string, string>;
+  enabled: boolean;
+  connected?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export async function getMcpServers(): Promise<{ servers: McpServerConfig[] }> {
+  return request('/v1/mcp/servers');
+}
+
+export async function addMcpServer(params: { name: string; command: string; args?: string[]; env?: Record<string, string>; enabled?: boolean }): Promise<McpServerConfig> {
+  return request('/v1/mcp/servers', { method: 'POST', body: JSON.stringify(params) });
+}
+
+export async function updateMcpServer(id: string, params: Partial<McpServerConfig>): Promise<McpServerConfig> {
+  return request(`/v1/mcp/servers/${id}`, { method: 'PUT', body: JSON.stringify(params) });
+}
+
+export async function deleteMcpServer(id: string): Promise<void> {
+  await request(`/v1/mcp/servers/${id}`, { method: 'DELETE' });
+}
+
+export async function testMcpServer(id: string): Promise<{ ok: boolean; toolCount?: number; tools?: string[]; error?: string }> {
+  return request(`/v1/mcp/servers/${id}/test`, { method: 'POST' });
+}

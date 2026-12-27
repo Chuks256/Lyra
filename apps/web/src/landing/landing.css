@@ -1202,6 +1202,9 @@ html.lyra-landing #root {
   font-size: 15px;
   font-weight: 500;
   color: var(--ly-text);
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .ly-model-item-note {
   font-size: 13px;

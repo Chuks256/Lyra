@@ -1,5 +1,6 @@
 export * from './registry.js';
 export * from './tools.js';
+export * from './mcp-client.js';
 
 import { ToolRegistry } from './registry.js';
 import {

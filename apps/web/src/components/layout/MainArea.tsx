@@ -7,6 +7,7 @@ import { TasksView } from '../views/TasksView';
 import { ProjectsView } from '../views/ProjectsView';
 import { WorkspaceView } from '../views/WorkspaceView';
 import { UsageView } from '../views/UsageView';
+import { McpServersView } from '../views/McpServersView';
 import { useAppStore } from '../../store/app-store';
 
 export const MainArea: React.FC = () => {
@@ -25,6 +26,7 @@ export const MainArea: React.FC = () => {
       {activeSection === 'projects'  && <ProjectsView />}
       {activeSection === 'workspace' && <WorkspaceView />}
       {activeSection === 'usage'     && <UsageView />}
+      {activeSection === 'mcp'       && <McpServersView />}
     </div>
   );
 };

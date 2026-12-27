@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Conversation } from '../lib/types';
 
-export type AppSection = 'chat' | 'projects' | 'agents' | 'tasks' | 'models' | 'settings' | 'workspace' | 'usage';
+export type AppSection = 'chat' | 'projects' | 'agents' | 'tasks' | 'models' | 'settings' | 'workspace' | 'usage' | 'mcp';
 
 interface AppStore {
   currentConversationId: string | null;

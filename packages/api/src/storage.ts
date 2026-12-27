@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import path from 'node:path';
 import fs from 'node:fs';
-import type { Conversation, Task, AgentState } from '@lyra/shared';
+import type { Conversation, Task, AgentState, McpServerConfig } from '@lyra/shared';
 
 export interface UsageRecord {
   id: string;
@@ -56,6 +56,13 @@ export class StorageManager {
       );
 
       CREATE TABLE IF NOT EXISTS projects (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS mcp_servers (
         id TEXT PRIMARY KEY,
         data TEXT NOT NULL,
         created_at INTEGER NOT NULL,
@@ -217,6 +224,30 @@ export class StorageManager {
 
   deleteProject(id: string): void {
     this.db.prepare('DELETE FROM projects WHERE id = ?').run(id);
+  }
+
+  // MCP Servers
+  saveMcpServer(server: McpServerConfig): void {
+    const stmt = this.db.prepare(`
+      INSERT INTO mcp_servers (id, data, created_at, updated_at)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
+    `);
+    stmt.run(server.id, JSON.stringify(server), server.createdAt, server.updatedAt);
+  }
+
+  getMcpServer(id: string): McpServerConfig | null {
+    const row = this.db.prepare('SELECT data FROM mcp_servers WHERE id = ?').get(id) as { data: string } | undefined;
+    return row ? (JSON.parse(row.data) as McpServerConfig) : null;
+  }
+
+  listMcpServers(): McpServerConfig[] {
+    const rows = this.db.prepare('SELECT data FROM mcp_servers ORDER BY created_at ASC').all() as { data: string }[];
+    return rows.map((r) => JSON.parse(r.data) as McpServerConfig);
+  }
+
+  deleteMcpServer(id: string): void {
+    this.db.prepare('DELETE FROM mcp_servers WHERE id = ?').run(id);
   }
 
   close(): void {

@@ -7,8 +7,8 @@ import { OllamaAdapter } from '@lyra/adapters';
 import { LlamaCppAdapter } from '@lyra/adapters';
 import { OpenAICompatAdapter } from '@lyra/adapters';
 import { Orchestrator } from '@lyra/agents';
-import { createDefaultRegistry, ToolRegistry } from '@lyra/tools';
-import type { Conversation, Message, AgentState } from '@lyra/shared';
+import { createDefaultRegistry, ToolRegistry, McpClient } from '@lyra/tools';
+import type { Conversation, Message, AgentState, McpServerConfig } from '@lyra/shared';
 import type { UsageRecord, Project } from './storage.js';
 import { StorageManager } from './storage.js';
 import os from 'node:os';
@@ -79,6 +79,7 @@ export class LyraServer {
   private cloudProviders: CloudProvider[] = [];
   private workspacePath: string | null = null;
   private registry: import('@lyra/tools').ToolRegistry | null = null;
+  private mcpClients = new Map<string, McpClient>();
   private ollamaStatus: { available: boolean; version?: string; models: number; error?: string } = { available: false, models: 0 };
 
   constructor(dataDir?: string) {
@@ -919,6 +920,71 @@ export class LyraServer {
       });
     });
 
+    // ── MCP servers ─────────────────────────────────────────────────────────
+    app.get('/v1/mcp/servers', (c) => {
+      const servers = self.storage.listMcpServers();
+      return c.json({
+        servers: servers.map((s) => ({ ...s, connected: self.mcpClients.get(s.id)?.connected ?? false })),
+      });
+    });
+
+    app.post('/v1/mcp/servers', async (c) => {
+      const body = await c.req.json() as { name?: string; command?: string; args?: string[]; env?: Record<string, string>; enabled?: boolean };
+      if (!body.name || !body.command) return errorResponse('INVALID', 'name and command required', 400);
+      const cfg: McpServerConfig = {
+        id: uuid(),
+        name: body.name,
+        command: body.command,
+        args: body.args ?? [],
+        env: body.env,
+        enabled: body.enabled ?? true,
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      };
+      self.storage.saveMcpServer(cfg);
+      if (cfg.enabled) {
+        await self.connectMcpServer(cfg).catch((err: Error) => console.error(`[MCP] ${err.message}`));
+      }
+      return c.json(cfg, 201);
+    });
+
+    app.put('/v1/mcp/servers/:id', async (c) => {
+      const id = c.req.param('id');
+      const existing = self.storage.getMcpServer(id);
+      if (!existing) return errorResponse('NOT_FOUND', 'MCP server not found', 404);
+      const body = await c.req.json() as Partial<McpServerConfig>;
+      const updated: McpServerConfig = { ...existing, ...body, id, updatedAt: Date.now() };
+      self.storage.saveMcpServer(updated);
+      self.disconnectMcpServer(id);
+      if (updated.enabled) {
+        await self.connectMcpServer(updated).catch((err: Error) => console.error(`[MCP] ${err.message}`));
+      }
+      return c.json(updated);
+    });
+
+    app.delete('/v1/mcp/servers/:id', (c) => {
+      const id = c.req.param('id');
+      self.disconnectMcpServer(id);
+      self.storage.deleteMcpServer(id);
+      return c.json({ ok: true });
+    });
+
+    app.post('/v1/mcp/servers/:id/test', async (c) => {
+      const id = c.req.param('id');
+      const cfg = self.storage.getMcpServer(id);
+      if (!cfg) return errorResponse('NOT_FOUND', 'MCP server not found', 404);
+      const test = new McpClient(cfg.id, cfg.command, cfg.args, cfg.env);
+      try {
+        await test.connect();
+        const tools = test.getTools();
+        test.disconnect();
+        return c.json({ ok: true, toolCount: tools.length, tools: tools.map((t) => t.name) });
+      } catch (err) {
+        test.disconnect();
+        return c.json({ ok: false, error: err instanceof Error ? err.message : String(err) });
+      }
+    });
+
     // ---- Static frontend serving ----
     const staticDir = this.staticDir;
     if (staticDir && fs.existsSync(staticDir)) {
@@ -982,6 +1048,7 @@ export class LyraServer {
             detached: true,
             stdio: 'ignore',
           });
+          child.on('error', () => {}); // suppress unhandled ENOENT when Ollama isn't installed
           child.unref();
           // Wait up to 5 s for Ollama to become ready
           for (let i = 0; i < 10; i++) {
@@ -1063,6 +1130,9 @@ export class LyraServer {
     this.loadWorkspace();
     this.orchestrator = new Orchestrator(manager, registry);
 
+    // Connect any configured MCP servers and register their tools
+    await this.initMcpServers();
+
     this.setupRoutes(manager);
 
     return new Promise((resolve) => {
@@ -1080,11 +1150,43 @@ export class LyraServer {
     });
   }
 
+  private async initMcpServers(): Promise<void> {
+    const configs = this.storage.listMcpServers();
+    for (const cfg of configs) {
+      if (cfg.enabled) {
+        await this.connectMcpServer(cfg).catch((err: Error) =>
+          console.error(`[MCP] failed to connect ${cfg.name}: ${err.message}`)
+        );
+      }
+    }
+  }
+
+  private async connectMcpServer(cfg: McpServerConfig): Promise<void> {
+    const client = new McpClient(cfg.id, cfg.command, cfg.args, cfg.env);
+    await client.connect();
+    this.mcpClients.set(cfg.id, client);
+    for (const tool of client.getTools()) {
+      this.registry?.register({
+        definition: tool,
+        handler: async (args) => client.callTool(tool.name, args),
+      });
+    }
+    console.log(`[MCP] connected ${cfg.name} — ${client.getTools().length} tools`);
+  }
+
+  private disconnectMcpServer(id: string): void {
+    const client = this.mcpClients.get(id);
+    client?.disconnect();
+    this.mcpClients.delete(id);
+  }
+
   async stop(): Promise<void> {
     if (this.discoveryTimer) {
       clearInterval(this.discoveryTimer);
       this.discoveryTimer = null;
     }
+    for (const client of this.mcpClients.values()) client.disconnect();
+    this.mcpClients.clear();
     return new Promise((resolve, reject) => {
       this.storage.close();
       if (this.httpServer) {
