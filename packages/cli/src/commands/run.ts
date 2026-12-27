@@ -1,55 +1,9 @@
-import { spawn, execSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import path from 'node:path';
 import url from 'node:url';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import { startServer } from '@lyra/server';
 import os from 'node:os';
-
-// Auto-build better-sqlite3 native module if it wasn't compiled during install.
-// The binding loads lazily inside `new Database()`, so we must instantiate to detect failure.
-async function ensureSqlite3(): Promise<void> {
-  let req: NodeRequire;
-  try {
-    req = createRequire(import.meta.url);
-  } catch {
-    // eslint-disable-next-line no-undef
-    req = createRequire(`file://${__dirname}/`);
-  }
-
-  const testBinding = () => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const Db = req('better-sqlite3') as any;
-    const db = new Db(':memory:');
-    db.close();
-  };
-
-  try {
-    testBinding();
-  } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!msg.includes('bindings')) throw err;
-
-    console.log('  ◆ Building SQLite native module (one-time setup)...');
-    try {
-      const pkgDir = path.dirname(req.resolve('better-sqlite3/package.json'));
-      execSync('npm install --ignore-scripts=false', {
-        cwd: pkgDir,
-        stdio: 'pipe',
-        env: { ...process.env, npm_config_ignore_scripts: 'false' },
-      });
-      testBinding(); // verify it works now
-      console.log('  ◆ SQLite ready.\n');
-    } catch {
-      console.error(
-        '\n  Could not build SQLite native module automatically.\n' +
-        '  Run this once to fix it:\n\n' +
-        '    npm rebuild better-sqlite3\n'
-      );
-      process.exit(1);
-    }
-  }
-}
 
 const LYRA_DIR = path.join(os.homedir(), '.lyra');
 const PID_FILE = path.join(LYRA_DIR, 'lyra.pid');
@@ -127,8 +81,6 @@ export async function runDev(options: { port?: string; host?: string; webPort?: 
   const apiPort = options.port ? parseInt(options.port, 10) : 4000;
   const host = options.host ?? '127.0.0.1';
   const webPort = options.webPort ? parseInt(options.webPort, 10) : 5173;
-
-  await ensureSqlite3();
 
   console.log('\n  Lyra — starting up\n');
 

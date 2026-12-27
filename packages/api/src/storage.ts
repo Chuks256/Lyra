@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import fs from 'node:fs';
 import type { Conversation, Task, AgentState, McpServerConfig } from '@lyra/shared';
@@ -13,15 +13,15 @@ export interface UsageRecord {
 }
 
 export class StorageManager {
-  private db!: Database.Database;
+  private db!: DatabaseSync;
 
   constructor(private dataDir: string) {}
 
   async init(): Promise<void> {
     fs.mkdirSync(this.dataDir, { recursive: true });
     const dbPath = path.join(this.dataDir, 'lyra.db');
-    this.db = new Database(dbPath);
-    this.db.pragma('journal_mode = WAL');
+    this.db = new DatabaseSync(dbPath);
+    this.db.exec('PRAGMA journal_mode = WAL');
 
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS conversations (
@@ -73,84 +73,73 @@ export class StorageManager {
 
   // Conversations
   saveConversation(conv: Conversation): void {
-    const stmt = this.db.prepare(`
+    this.db.prepare(`
       INSERT INTO conversations (id, data, created_at, updated_at)
       VALUES (?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
-    `);
-    stmt.run(conv.id, JSON.stringify(conv), conv.createdAt, conv.updatedAt);
+    `).run(conv.id, JSON.stringify(conv), conv.createdAt, conv.updatedAt);
   }
 
   getConversation(id: string): Conversation | null {
-    const stmt = this.db.prepare('SELECT data FROM conversations WHERE id = ?');
-    const row = stmt.get(id) as { data: string } | undefined;
+    const row = this.db.prepare('SELECT data FROM conversations WHERE id = ?').get(id) as { data: string } | undefined;
     return row ? (JSON.parse(row.data) as Conversation) : null;
   }
 
   listConversations(): Conversation[] {
-    const stmt = this.db.prepare('SELECT data FROM conversations ORDER BY updated_at DESC');
-    const rows = stmt.all() as { data: string }[];
+    const rows = this.db.prepare('SELECT data FROM conversations ORDER BY updated_at DESC').all() as { data: string }[];
     return rows.map((r) => JSON.parse(r.data) as Conversation);
   }
 
   deleteConversation(id: string): void {
-    const stmt = this.db.prepare('DELETE FROM conversations WHERE id = ?');
-    stmt.run(id);
+    this.db.prepare('DELETE FROM conversations WHERE id = ?').run(id);
   }
 
   // Tasks
   saveTask(task: Task): void {
-    const stmt = this.db.prepare(`
+    this.db.prepare(`
       INSERT INTO tasks (id, data, created_at, updated_at)
       VALUES (?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
-    `);
-    stmt.run(task.id, JSON.stringify(task), task.createdAt, task.updatedAt);
+    `).run(task.id, JSON.stringify(task), task.createdAt, task.updatedAt);
   }
 
   getTask(id: string): Task | null {
-    const stmt = this.db.prepare('SELECT data FROM tasks WHERE id = ?');
-    const row = stmt.get(id) as { data: string } | undefined;
+    const row = this.db.prepare('SELECT data FROM tasks WHERE id = ?').get(id) as { data: string } | undefined;
     return row ? (JSON.parse(row.data) as Task) : null;
   }
 
   listTasks(): Task[] {
-    const stmt = this.db.prepare('SELECT data FROM tasks ORDER BY created_at DESC');
-    const rows = stmt.all() as { data: string }[];
+    const rows = this.db.prepare('SELECT data FROM tasks ORDER BY created_at DESC').all() as { data: string }[];
     return rows.map((r) => JSON.parse(r.data) as Task);
   }
 
   // Agents
   saveAgent(agent: AgentState): void {
     const taskId = agent.config.parentTaskId ?? null;
-    const stmt = this.db.prepare(`
+    this.db.prepare(`
       INSERT INTO agents (id, task_id, data, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
-    `);
-    stmt.run(agent.config.id, taskId, JSON.stringify(agent), agent.createdAt, agent.updatedAt);
+    `).run(agent.config.id, taskId, JSON.stringify(agent), agent.createdAt, agent.updatedAt);
   }
 
   getAgent(id: string): AgentState | null {
-    const stmt = this.db.prepare('SELECT data FROM agents WHERE id = ?');
-    const row = stmt.get(id) as { data: string } | undefined;
+    const row = this.db.prepare('SELECT data FROM agents WHERE id = ?').get(id) as { data: string } | undefined;
     return row ? (JSON.parse(row.data) as AgentState) : null;
   }
 
   listAgents(): AgentState[] {
-    const stmt = this.db.prepare('SELECT data FROM agents ORDER BY created_at DESC');
-    const rows = stmt.all() as { data: string }[];
+    const rows = this.db.prepare('SELECT data FROM agents ORDER BY created_at DESC').all() as { data: string }[];
     return rows.map((r) => JSON.parse(r.data) as AgentState);
   }
 
   // Usage
   saveUsage(record: UsageRecord): void {
-    const stmt = this.db.prepare(`
+    this.db.prepare(`
       INSERT INTO usage (id, timestamp, model, prompt_tokens, completion_tokens, conversation_id)
       VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO NOTHING
-    `);
-    stmt.run(record.id, record.timestamp, record.model, record.promptTokens, record.completionTokens, record.conversationId ?? null);
+    `).run(record.id, record.timestamp, record.model, record.promptTokens, record.completionTokens, record.conversationId ?? null);
   }
 
   getUsageSummary(): {
@@ -202,23 +191,20 @@ export class StorageManager {
 
   // Projects
   saveProject(project: Project): void {
-    const stmt = this.db.prepare(`
+    this.db.prepare(`
       INSERT INTO projects (id, data, created_at, updated_at)
       VALUES (?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
-    `);
-    stmt.run(project.id, JSON.stringify(project), project.createdAt, project.updatedAt);
+    `).run(project.id, JSON.stringify(project), project.createdAt, project.updatedAt);
   }
 
   getProject(id: string): Project | null {
-    const stmt = this.db.prepare('SELECT data FROM projects WHERE id = ?');
-    const row = stmt.get(id) as { data: string } | undefined;
+    const row = this.db.prepare('SELECT data FROM projects WHERE id = ?').get(id) as { data: string } | undefined;
     return row ? (JSON.parse(row.data) as Project) : null;
   }
 
   listProjects(): Project[] {
-    const stmt = this.db.prepare('SELECT data FROM projects ORDER BY updated_at DESC');
-    const rows = stmt.all() as { data: string }[];
+    const rows = this.db.prepare('SELECT data FROM projects ORDER BY updated_at DESC').all() as { data: string }[];
     return rows.map((r) => JSON.parse(r.data) as Project);
   }
 
@@ -228,12 +214,11 @@ export class StorageManager {
 
   // MCP Servers
   saveMcpServer(server: McpServerConfig): void {
-    const stmt = this.db.prepare(`
+    this.db.prepare(`
       INSERT INTO mcp_servers (id, data, created_at, updated_at)
       VALUES (?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at
-    `);
-    stmt.run(server.id, JSON.stringify(server), server.createdAt, server.updatedAt);
+    `).run(server.id, JSON.stringify(server), server.createdAt, server.updatedAt);
   }
 
   getMcpServer(id: string): McpServerConfig | null {

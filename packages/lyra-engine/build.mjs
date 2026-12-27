@@ -25,7 +25,6 @@ await build({
     'node:*', 'fs', 'path', 'os', 'crypto', 'http', 'https', 'net',
     'stream', 'child_process', 'events', 'util', 'url', 'buffer',
     'zlib', 'worker_threads', 'perf_hooks', 'async_hooks', 'readline',
-    'better-sqlite3',
   ],
   tsconfig: path.join(root, 'tsconfig.base.json'),
   logLevel: 'info',

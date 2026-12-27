@@ -1,6 +1,6 @@
 {
   "name": "lyra-engine",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Lyra — Local-first AI inference engine. Run models & agents entirely on your machine.",
   "bin": {
     "lyra": "dist/cli.cjs"
@@ -10,11 +10,9 @@
   ],
   "scripts": {
     "build": "node build.mjs",
-    "prepublishOnly": "npm run build",
-    "postinstall": "npm rebuild better-sqlite3 --update-binary 2>/dev/null || true"
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "better-sqlite3": "^9.4.3",
     "commander": "^12.1.0"
   },
   "keywords": [

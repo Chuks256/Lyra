@@ -13,14 +13,20 @@ export interface StartOptions {
 }
 
 function findWebDist(): string | null {
-  // When installed via npm, the web dist is bundled relative to this file
-  const __dirname = path.dirname(url.fileURLToPath(import.meta.url));
+  // Works in both ESM (import.meta.url) and CJS bundle (__dirname injected by esbuild)
+  let dir: string;
+  try {
+    dir = path.dirname(url.fileURLToPath(import.meta.url));
+  } catch {
+    // eslint-disable-next-line no-undef
+    dir = (typeof __dirname !== 'undefined') ? __dirname : process.cwd();
+  }
   const candidates = [
     // In the monorepo: packages/server/dist -> apps/web/dist
-    path.resolve(__dirname, '../../..', 'apps/web/dist'),
+    path.resolve(dir, '../../..', 'apps/web/dist'),
     // When packaged for npm: alongside the dist folder
-    path.resolve(__dirname, '../web'),
-    path.resolve(__dirname, '../../web'),
+    path.resolve(dir, '../web'),
+    path.resolve(dir, '../../web'),
   ];
   for (const candidate of candidates) {
     if (fs.existsSync(path.join(candidate, 'index.html'))) {

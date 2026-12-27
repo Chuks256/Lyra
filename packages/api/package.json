@@ -21,12 +21,10 @@
     "@lyra/core": "workspace:*",
     "@lyra/shared": "workspace:*",
     "@lyra/tools": "workspace:*",
-    "better-sqlite3": "^9.4.3",
     "hono": "^4.6.14",
     "zod": "^3.22.4"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.8",
     "@types/node": "^26.6.12",
     "typescript": "^5.3.3"
   }
