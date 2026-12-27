@@ -7,6 +7,7 @@ import { startServer } from '@lyra/server';
 import os from 'node:os';
 
 // Auto-build better-sqlite3 native module if it wasn't compiled during install.
+// The binding loads lazily inside `new Database()`, so we must instantiate to detect failure.
 async function ensureSqlite3(): Promise<void> {
   let req: NodeRequire;
   try {
@@ -16,8 +17,15 @@ async function ensureSqlite3(): Promise<void> {
     req = createRequire(`file://${__dirname}/`);
   }
 
+  const testBinding = () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const Db = req('better-sqlite3') as any;
+    const db = new Db(':memory:');
+    db.close();
+  };
+
   try {
-    req('better-sqlite3');
+    testBinding();
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     if (!msg.includes('bindings')) throw err;
@@ -30,7 +38,7 @@ async function ensureSqlite3(): Promise<void> {
         stdio: 'pipe',
         env: { ...process.env, npm_config_ignore_scripts: 'false' },
       });
-      req('better-sqlite3'); // verify it loads
+      testBinding(); // verify it works now
       console.log('  ◆ SQLite ready.\n');
     } catch {
       console.error(
