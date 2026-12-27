@@ -353,7 +353,7 @@ export function OnboardingGate({ onClose, onNavigateToApp }: Props) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ly-subtle)', marginBottom: 8, letterSpacing: '0.03em' }}>Install</div>
-                <CopyPill text="npm install -g --allow-scripts=better-sqlite3 lyra-engine" />
+                <CopyPill text="npm install -g lyra-engine" />
               </div>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ly-subtle)', marginBottom: 8, letterSpacing: '0.03em' }}>Start</div>

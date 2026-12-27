@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useReveal } from '../hooks';
 import { SplitText } from './SplitText';
 
-const CMD = 'npm install -g --allow-scripts=better-sqlite3 lyra-engine';
+const CMD = 'npm install -g lyra-engine';
 
 export function InstallSection() {
   const { ref, visible } = useReveal<HTMLDivElement>();

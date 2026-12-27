@@ -9,7 +9,7 @@ export function WorkflowSection() {
         <div className="ly-grid-2">
           <div className="ly-workflow-code">
             <div><span className="ly-code-comment"># Install</span></div>
-            <div><span className="ly-code-keyword">$</span> npm install -g --allow-scripts=better-sqlite3 lyra-engine</div>
+            <div><span className="ly-code-keyword">$</span> npm install -g lyra-engine</div>
             <div style={{ height: 10 }} />
             <div><span className="ly-code-comment"># Describe the work</span></div>
             <div>
