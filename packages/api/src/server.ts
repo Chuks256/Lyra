@@ -14,7 +14,7 @@ import { StorageManager } from './storage.js';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import type { Server } from 'node:http';
 
 const startTime = Date.now();
@@ -1045,55 +1045,83 @@ export class LyraServer {
 
   private staticDir: string | null = null;
 
-  private _ollamaSpawned = false;
+  private _ollamaStarting = false;
+
+  private isCommandInstalled(cmd: string): boolean {
+    try {
+      execFileSync(process.platform === 'win32' ? 'where' : 'which', [cmd], { stdio: 'ignore' });
+      return true;
+    } catch { return false; }
+  }
+
+  private isLmStudioInstalled(): boolean {
+    if (process.platform === 'darwin') return fs.existsSync('/Applications/LM Studio.app');
+    if (process.platform === 'win32') return fs.existsSync(path.join(os.homedir(), 'AppData', 'Local', 'Programs', 'LM Studio', 'LM Studio.exe'));
+    return fs.existsSync(path.join(os.homedir(), '.local', 'share', 'applications', 'lmstudio.desktop'));
+  }
+
+  async detectInstalledRuntimes(): Promise<void> {
+    const installed: string[] = [];
+    if (this.isCommandInstalled('ollama')) installed.push('Ollama');
+    if (this.isCommandInstalled('llama-server') || this.isCommandInstalled('llama-cpp')) installed.push('llama.cpp');
+    if (this.isLmStudioInstalled()) installed.push('LM Studio');
+    if (installed.length > 0) {
+      console.log(`  ◆ Runtimes found: ${installed.join(', ')}`);
+    } else {
+      console.log('  ⚠ No local runtimes detected (Ollama / llama.cpp / LM Studio)');
+    }
+  }
 
   private async checkOllama(): Promise<void> {
+    // 1. Try the API — already running
     try {
       const res = await fetch('http://localhost:11434/api/version', { signal: AbortSignal.timeout(3000) });
       if (res.ok) {
         const data = await res.json() as { version?: string };
         const ollamaModels = this.discoveredModels.filter(m => m.runtime === 'ollama');
         this.ollamaStatus = { available: true, version: data.version, models: ollamaModels.length };
-        console.log(`  ◆ Ollama ${data.version ?? ''} running — ${ollamaModels.length} model(s)`);
-      } else {
-        this.ollamaStatus = { available: false, models: 0, error: 'Ollama responded with an error' };
+        return;
       }
-    } catch {
-      if (!this._ollamaSpawned) {
-        this._ollamaSpawned = true;
-        console.log('  ◆ Ollama not running — starting it automatically...');
-        try {
-          const child = spawn('ollama', ['serve'], {
-            detached: true,
-            stdio: 'ignore',
-          });
-          child.on('error', () => {}); // suppress unhandled ENOENT when Ollama isn't installed
-          child.unref();
-          // Wait up to 5 s for Ollama to become ready
-          for (let i = 0; i < 10; i++) {
-            await new Promise(r => setTimeout(r, 500));
-            try {
-              const ping = await fetch('http://localhost:11434/api/version', { signal: AbortSignal.timeout(1000) });
-              if (ping.ok) {
-                const data = await ping.json() as { version?: string };
-                const ollamaModels = this.discoveredModels.filter(m => m.runtime === 'ollama');
-                this.ollamaStatus = { available: true, version: data.version, models: ollamaModels.length };
-                console.log(`  ◆ Ollama started automatically (${data.version ?? ''})`);
-                return;
-              }
-            } catch { /* still starting */ }
-          }
-          console.log('  ⚠ Ollama started but not yet ready — will retry in 30s');
-          this.ollamaStatus = { available: false, models: 0, error: 'Ollama starting...' };
-        } catch {
-          console.log('  ⚠ Could not start Ollama — is it installed?');
-          this.ollamaStatus = { available: false, models: 0, error: 'Ollama not installed.' };
-        }
-      } else {
-        this.ollamaStatus = { available: false, models: 0, error: 'Ollama not running.' };
-        console.log('  ⚠ Ollama not detected — local models unavailable');
-      }
+    } catch { /* not running */ }
+
+    // 2. Not running — check if installed before attempting to spawn
+    if (!this.isCommandInstalled('ollama')) {
+      this.ollamaStatus = { available: false, models: 0, error: 'Ollama not installed.' };
+      return;
     }
+
+    // 3. Installed but not running — spawn once per check cycle
+    if (this._ollamaStarting) return; // already waiting for a previous spawn
+    this._ollamaStarting = true;
+    console.log('  ◆ Ollama installed but not running — starting it...');
+    try {
+      const child = spawn('ollama', ['serve'], { detached: true, stdio: 'ignore' });
+      child.on('error', () => {});
+      child.unref();
+
+      // Wait up to 15 s for Ollama to become ready
+      for (let i = 0; i < 30; i++) {
+        await new Promise(r => setTimeout(r, 500));
+        try {
+          const ping = await fetch('http://localhost:11434/api/version', { signal: AbortSignal.timeout(1000) });
+          if (ping.ok) {
+            const data = await ping.json() as { version?: string };
+            const ollamaModels = this.discoveredModels.filter(m => m.runtime === 'ollama');
+            this.ollamaStatus = { available: true, version: data.version, models: ollamaModels.length };
+            console.log(`  ◆ Ollama ${data.version ?? ''} ready — triggering model scan...`);
+            this._ollamaStarting = false;
+            // Immediately re-discover models now that Ollama is up
+            this.rediscoverModels().catch(() => {});
+            return;
+          }
+        } catch { /* still starting */ }
+      }
+      console.log('  ⚠ Ollama taking longer than expected — will retry in 30s');
+      this.ollamaStatus = { available: false, models: 0, error: 'Ollama starting...' };
+    } catch {
+      this.ollamaStatus = { available: false, models: 0, error: 'Could not start Ollama.' };
+    }
+    this._ollamaStarting = false;
   }
 
   async rediscoverModels(): Promise<void> {
@@ -1101,8 +1129,17 @@ export class LyraServer {
     try {
       const models = await this.manager.discoverModels();
       this.discoveredModels = models;
-      const runtimes = [...new Set(models.map((m) => m.runtime))];
-      console.log(`  ◆ Models: ${models.length} found (${runtimes.join(', ')})`);
+      if (models.length > 0) {
+        const byRuntime = models.reduce<Record<string, number>>((acc, m) => {
+          acc[m.runtime] = (acc[m.runtime] ?? 0) + 1;
+          return acc;
+        }, {});
+        const summary = Object.entries(byRuntime).map(([r, n]) => `${n} via ${r}`).join(', ');
+        console.log(`  ◆ Models: ${models.length} found (${summary})`);
+        for (const m of models) {
+          console.log(`    · ${m.name} [${m.runtime}]`);
+        }
+      }
     } catch {
       // silent
     }
@@ -1135,7 +1172,8 @@ export class LyraServer {
     manager.registerAdapter(new OpenAICompatAdapter());
     await this.registerCloudAdapters();
 
-    // Initial model discovery
+    // Detect installed runtimes then discover models
+    await this.detectInstalledRuntimes();
     await this.rediscoverModels();
 
     // Re-discover every 30 s so newly started runtimes appear automatically

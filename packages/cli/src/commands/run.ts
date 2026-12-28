@@ -36,45 +36,72 @@ function findMonorepoWeb(): string | null {
   return null;
 }
 
-function openPWA(appUrl: string): void {
-  if (process.platform === 'darwin') {
-    const pwa = spawn('open', ['-a', 'Lyra'], { detached: true, stdio: 'pipe' });
-    pwa.on('exit', (code) => {
-      if (code !== 0) {
-        console.log('  ◆ PWA not installed — visit the app URL in your browser and install it first.');
-      }
-    });
-    pwa.unref();
-
-  } else if (process.platform === 'win32') {
-    // Chrome/Edge install PWAs as shortcuts in the Start Menu
-    const startMenuDirs = [
-      path.join(os.homedir(), 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
-    ];
-    const shortcut = startMenuDirs
-      .flatMap(dir => ['Lyra.lnk', path.join('Chrome Apps', 'Lyra.lnk'), path.join('Edge Apps', 'Lyra.lnk')]
-        .map(name => path.join(dir, name)))
-      .find(p => fs.existsSync(p));
-
-    if (shortcut) {
-      spawn('cmd', ['/c', 'start', '', shortcut], { detached: true, stdio: 'ignore' }).unref();
-    } else {
-      console.log('  ◆ PWA not installed — visit the app URL in your browser and install it first.');
-    }
-
-  } else {
-    // Linux — check for a .desktop file created by Chrome/Edge PWA install
-    const desktopCandidates = [
+function isPwaInstalled(): boolean {
+  if (process.platform === 'win32') {
+    const startMenuDir = path.join(os.homedir(), 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+    return ['Lyra.lnk', path.join('Chrome Apps', 'Lyra.lnk'), path.join('Edge Apps', 'Lyra.lnk')]
+      .map(name => path.join(startMenuDir, name))
+      .some(p => fs.existsSync(p));
+  }
+  if (process.platform === 'linux') {
+    return [
       path.join(os.homedir(), '.local', 'share', 'applications', 'lyra.desktop'),
       path.join(os.homedir(), '.local', 'share', 'applications', 'Lyra.desktop'),
-    ];
-    const desktopFile = desktopCandidates.find(p => fs.existsSync(p));
-    if (desktopFile) {
-      spawn('gtk-launch', [path.basename(desktopFile, '.desktop')], { detached: true, stdio: 'ignore' }).unref();
-    } else {
-      console.log('  ◆ PWA not installed — visit the app URL in your browser and install it first.');
-    }
+    ].some(p => fs.existsSync(p));
   }
+  return false; // macOS: detected by open exit code, not filesystem
+}
+
+function tryLaunchPwa(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (process.platform === 'darwin') {
+      const pwa = spawn('open', ['-a', 'Lyra'], { detached: true, stdio: 'pipe' });
+      pwa.on('exit', (code) => resolve(code === 0));
+      pwa.on('error', () => resolve(false));
+    } else if (process.platform === 'win32') {
+      const startMenuDir = path.join(os.homedir(), 'AppData', 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs');
+      const shortcut = ['Lyra.lnk', path.join('Chrome Apps', 'Lyra.lnk'), path.join('Edge Apps', 'Lyra.lnk')]
+        .map(name => path.join(startMenuDir, name))
+        .find(p => fs.existsSync(p));
+      if (shortcut) {
+        spawn('cmd', ['/c', 'start', '', shortcut], { detached: true, stdio: 'ignore' }).unref();
+        resolve(true);
+      } else {
+        resolve(false);
+      }
+    } else {
+      const desktopFile = [
+        path.join(os.homedir(), '.local', 'share', 'applications', 'lyra.desktop'),
+        path.join(os.homedir(), '.local', 'share', 'applications', 'Lyra.desktop'),
+      ].find(p => fs.existsSync(p));
+      if (desktopFile) {
+        spawn('gtk-launch', [path.basename(desktopFile, '.desktop')], { detached: true, stdio: 'ignore' }).unref();
+        resolve(true);
+      } else {
+        resolve(false);
+      }
+    }
+  });
+}
+
+function startPwaWatcher(appUrl: string): () => void {
+  let prompted = false;
+  let stopped = false;
+
+  const tick = async () => {
+    if (stopped) return;
+    const launched = await tryLaunchPwa();
+    if (launched) return; // PWA opened — stop watching
+
+    if (!prompted) {
+      console.log(`\n  ◆ PWA not installed yet — open ${appUrl} in your browser and install it.\n  ◆ Lyra will launch automatically once installed.\n`);
+      prompted = true;
+    }
+    if (!stopped) setTimeout(tick, 5000);
+  };
+
+  setTimeout(tick, 1200);
+  return () => { stopped = true; };
 }
 
 export async function runDev(options: { port?: string; host?: string; webPort?: string }): Promise<void> {
@@ -121,18 +148,19 @@ export async function runDev(options: { port?: string; host?: string; webPort?: 
     }
   }
 
-  // ── 4. Open installed PWA ────────────────────────────────────────
+  // ── 4. Open installed PWA (retry until installed) ────────────────
   const appUrl = staticWeb
     ? `http://${host}:${apiPort}`
     : `http://localhost:${webPort}`;
 
-  setTimeout(() => openPWA(appUrl), 1200);
+  const stopPwaWatcher = startPwaWatcher(appUrl);
 
   console.log('\n  Ready. Press Ctrl+C to stop.\n');
 
   // ── 3. Graceful shutdown ──────────────────────────────────────────
   const shutdown = async () => {
     console.log('\n  Shutting down…');
+    stopPwaWatcher();
     webProc?.kill('SIGTERM');
     await stop().catch(() => {});
     if (fs.existsSync(PID_FILE)) fs.unlinkSync(PID_FILE);
