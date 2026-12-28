@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface Props {
   onClose: () => void;
@@ -92,10 +92,124 @@ function CopyPill({ text, large = false }: { text: string; large?: boolean }) {
   );
 }
 
+type InstallStatus = 'idle' | 'running' | 'done' | 'error';
+
+function InstallModal({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const [status, setStatus] = useState<InstallStatus>('idle');
+  const [log, setLog] = useState<string[]>([]);
+  const logRef = useRef<HTMLDivElement>(null);
+  const BASE = (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ?? '';
+
+  const runInstall = useCallback(async () => {
+    setStatus('running');
+    setLog([]);
+    try {
+      const res = await fetch(`${BASE}/v1/self-update`, { method: 'POST' });
+      const reader = res.body?.getReader();
+      if (!reader) throw new Error('No stream');
+      const dec = new TextDecoder();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        for (const line of dec.decode(value).split('\n')) {
+          if (!line.startsWith('data: ')) continue;
+          try {
+            const msg = JSON.parse(line.slice(6));
+            if (msg.type === 'log') setLog(p => [...p, msg.text]);
+            if (msg.type === 'done') { setStatus(msg.ok ? 'done' : 'error'); }
+            if (msg.type === 'error') setStatus('error');
+          } catch { /* skip */ }
+        }
+      }
+    } catch { setStatus('error'); }
+  }, [BASE]);
+
+  useEffect(() => { runInstall(); }, [runInstall]);
+
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight;
+  }, [log]);
+
+  return (
+    <div style={{
+      position: 'fixed', inset: 0, zIndex: 1000,
+      background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(6px)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      padding: 24,
+      animation: 'ly-screen-in 0.2s ease',
+    }}>
+      <div style={{
+        background: 'var(--ly-bg-alt)',
+        border: '1px solid var(--ly-border)',
+        borderRadius: 20,
+        width: '100%', maxWidth: 520,
+        overflow: 'hidden',
+        boxShadow: '0 32px 80px rgba(0,0,0,0.5)',
+      }}>
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 22px', borderBottom: '1px solid var(--ly-border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {status === 'running' && (
+              <svg width="16" height="16" viewBox="0 0 24 24" style={{ animation: 'ly-spin 1s linear infinite', flexShrink: 0 }}>
+                <circle cx="12" cy="12" r="9" stroke="var(--ly-border)" strokeWidth="2.5" fill="none" />
+                <path d="M12 3a9 9 0 0 1 9 9" stroke="var(--ly-accent)" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+              </svg>
+            )}
+            {status === 'done' && (
+              <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#28cd41', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </div>
+            )}
+            {status === 'error' && (
+              <div style={{ width: 16, height: 16, borderRadius: '50%', background: '#ff5555', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <svg width="9" height="9" viewBox="0 0 12 12" fill="none"><path d="M3 3l6 6M9 3l-6 6" stroke="#fff" strokeWidth="2" strokeLinecap="round" /></svg>
+              </div>
+            )}
+            <span style={{ fontWeight: 600, fontSize: 15 }}>
+              {status === 'running' ? 'Installing Lyra…' : status === 'done' ? 'Installation complete' : 'Installation failed'}
+            </span>
+          </div>
+          {status !== 'running' && (
+            <button onClick={onClose} style={{ background: 'transparent', border: 'none', color: 'var(--ly-subtle)', cursor: 'pointer', padding: 4 }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
+            </button>
+          )}
+        </div>
+
+        {/* Log output */}
+        <div ref={logRef} style={{
+          background: '#0d0b09', margin: '16px 22px',
+          borderRadius: 12, padding: '14px 16px',
+          height: 220, overflowY: 'auto',
+          fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace",
+          fontSize: 12, lineHeight: 1.6, color: '#aaa',
+        }}>
+          {log.length === 0
+            ? <span style={{ color: '#555' }}>$ npm install -g lyra-engine</span>
+            : log.map((line, i) => <div key={i}>{line}</div>)
+          }
+          {status === 'running' && <span style={{ color: 'var(--ly-accent)', animation: 'ly-blink 1s step-end infinite' }}>▌</span>}
+        </div>
+
+        {/* Footer */}
+        <div style={{ padding: '0 22px 20px', display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+          {status === 'error' && (
+            <button onClick={runInstall} style={ghostBtn}>Retry</button>
+          )}
+          {status === 'done' && (
+            <button onClick={onDone} style={primaryBtn}>Continue →</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function OnboardingGate({ onClose, onNavigateToApp }: Props) {
   const [step, setStep] = useState(0);
   const [selected, setSelected] = useState<RuntimeId | null>(null);
   const [direction, setDirection] = useState<'next' | 'back'>('next');
+  const [showInstallModal, setShowInstallModal] = useState(false);
 
   const go = useCallback((next: number) => {
     setDirection(next > step ? 'next' : 'back');
@@ -353,7 +467,27 @@ export function OnboardingGate({ onClose, onNavigateToApp }: Props) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ly-subtle)', marginBottom: 8, letterSpacing: '0.03em' }}>Install</div>
-                <CopyPill text="npm install -g lyra-engine" />
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <div style={{ flex: 1 }}><CopyPill text="npm install -g lyra-engine" /></div>
+                  <button
+                    onClick={() => setShowInstallModal(true)}
+                    style={{
+                      background: 'var(--ly-accent)',
+                      color: '#fff',
+                      border: 'none',
+                      padding: '0 20px',
+                      borderRadius: 12,
+                      fontSize: 13,
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      fontFamily: 'inherit',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    Install now
+                  </button>
+                </div>
               </div>
               <div>
                 <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ly-subtle)', marginBottom: 8, letterSpacing: '0.03em' }}>Start</div>
@@ -364,6 +498,12 @@ export function OnboardingGate({ onClose, onNavigateToApp }: Props) {
               <button onClick={() => go(1)} style={ghostBtn}>Back</button>
               <button onClick={onNavigateToApp} style={primaryBtn}>Open Lyra</button>
             </div>
+            {showInstallModal && (
+              <InstallModal
+                onClose={() => setShowInstallModal(false)}
+                onDone={() => { setShowInstallModal(false); }}
+              />
+            )}
           </div>
 
         </div>

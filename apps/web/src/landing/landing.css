@@ -1231,3 +1231,12 @@ html.lyra-landing #root {
 @media (min-width: 560px) {
   .ly-step-label { display: inline !important; }
 }
+
+@keyframes ly-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes ly-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
