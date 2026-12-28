@@ -985,6 +985,25 @@ export class LyraServer {
       }
     });
 
+    // ---- Self-update ----
+    app.post('/v1/self-update', (c) => {
+      const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            const enc = new TextEncoder();
+            const send = (data: object) => controller.enqueue(enc.encode(`data: ${JSON.stringify(data)}\n\n`));
+            const child = spawn(npm, ['install', '-g', 'lyra-engine'], { stdio: ['ignore', 'pipe', 'pipe'] });
+            child.stdout.on('data', (d: Buffer) => send({ type: 'log', text: d.toString() }));
+            child.stderr.on('data', (d: Buffer) => send({ type: 'log', text: d.toString() }));
+            child.on('error', (err) => { send({ type: 'error', text: err.message }); controller.close(); });
+            child.on('close', (code) => { send({ type: 'done', ok: code === 0, code }); controller.close(); });
+          },
+        }),
+        { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no' } },
+      );
+    });
+
     // ---- Static frontend serving ----
     const staticDir = this.staticDir;
     if (staticDir && fs.existsSync(staticDir)) {
