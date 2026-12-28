@@ -10,7 +10,7 @@ export function useModels() {
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['models'],
     queryFn: getModels,
-    refetchInterval: 30_000,
+    refetchInterval: 8_000,
     retry: false,
   });
 

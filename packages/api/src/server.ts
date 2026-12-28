@@ -1124,20 +1124,30 @@ export class LyraServer {
     this._ollamaStarting = false;
   }
 
+  private _lastModelCount = -1;
+
   async rediscoverModels(): Promise<void> {
     if (!this.manager) return;
     try {
       const models = await this.manager.discoverModels();
       this.discoveredModels = models;
-      if (models.length > 0) {
-        const byRuntime = models.reduce<Record<string, number>>((acc, m) => {
-          acc[m.runtime] = (acc[m.runtime] ?? 0) + 1;
-          return acc;
-        }, {});
-        const summary = Object.entries(byRuntime).map(([r, n]) => `${n} via ${r}`).join(', ');
-        console.log(`  ◆ Models: ${models.length} found (${summary})`);
-        for (const m of models) {
-          console.log(`    · ${m.name} [${m.runtime}]`);
+
+      // Only log when the model list changes
+      if (models.length !== this._lastModelCount) {
+        this._lastModelCount = models.length;
+        if (models.length === 0) {
+          console.log('  ◆ Models: none found — start Ollama or llama.cpp to load models');
+        } else {
+          const byRuntime = models.reduce<Record<string, number>>((acc, m) => {
+            acc[m.runtime] = (acc[m.runtime] ?? 0) + 1;
+            return acc;
+          }, {});
+          const summary = Object.entries(byRuntime).map(([r, n]) => `${n} via ${r}`).join(', ');
+          console.log(`  ◆ Models: ${models.length} found (${summary})`);
+          for (const m of models) {
+            const size = m.size ? ` — ${(m.size / 1e9).toFixed(1)}GB` : '';
+            console.log(`    · ${m.name} [${m.runtime}]${size}`);
+          }
         }
       }
     } catch {

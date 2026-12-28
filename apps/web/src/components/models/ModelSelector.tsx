@@ -156,16 +156,26 @@ export const ModelSelector: React.FC = () => {
                       (e.currentTarget as HTMLButtonElement).style.background = 'transparent';
                   }}
                 >
-                  {/* Name + size */}
                   <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {m.name}
                   </span>
 
-                  {m.size && (
-                    <span style={{ fontSize: 11, color: 'var(--text-tertiary)', flexShrink: 0 }}>
-                      {formatSize(m.size)}
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 5, flexShrink: 0 }}>
+                    {m.size && (
+                      <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+                        {formatSize(m.size)}
+                      </span>
+                    )}
+                    <span style={{
+                      fontSize: 10, fontWeight: 600, letterSpacing: '0.04em',
+                      color: 'var(--text-tertiary)',
+                      background: 'var(--bg-hover)',
+                      border: '1px solid var(--border-light)',
+                      borderRadius: 4, padding: '1px 5px',
+                    }}>
+                      {runtimeLabel(m.runtime)}
                     </span>
-                  )}
+                  </span>
 
                   {isSelected && <Check size={13} color="var(--accent)" strokeWidth={2.5} />}
                 </button>
