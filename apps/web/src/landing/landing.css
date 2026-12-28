@@ -1231,8 +1231,3 @@ html.lyra-landing #root {
 @media (min-width: 560px) {
   .ly-step-label { display: inline !important; }
 }
-
-@keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}

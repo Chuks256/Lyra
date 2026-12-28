@@ -149,29 +149,3 @@ export async function deleteMcpServer(id: string): Promise<void> {
 export async function testMcpServer(id: string): Promise<{ ok: boolean; toolCount?: number; tools?: string[]; error?: string }> {
   return request(`/v1/mcp/servers/${id}/test`, { method: 'POST' });
 }
-
-export function selfUpdate(onLog: (text: string) => void): Promise<{ ok: boolean }> {
-  const BASE = (typeof import.meta !== 'undefined' && (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL) ?? '';
-  return new Promise((resolve, reject) => {
-    fetch(`${BASE}/v1/self-update`, { method: 'POST' })
-      .then(async (res) => {
-        const reader = res.body?.getReader();
-        if (!reader) { reject(new Error('No stream')); return; }
-        const dec = new TextDecoder();
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          for (const line of dec.decode(value).split('\n')) {
-            if (!line.startsWith('data: ')) continue;
-            try {
-              const msg = JSON.parse(line.slice(6));
-              if (msg.type === 'log') onLog(msg.text);
-              if (msg.type === 'done') resolve({ ok: msg.ok });
-              if (msg.type === 'error') reject(new Error(msg.text));
-            } catch { /* skip */ }
-          }
-        }
-      })
-      .catch(reject);
-  });
-}
