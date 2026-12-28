@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { selfUpdate } from '../../lib/api';
 
 interface Props {
   onClose: () => void;
@@ -92,10 +93,29 @@ function CopyPill({ text, large = false }: { text: string; large?: boolean }) {
   );
 }
 
+type InstallState = 'idle' | 'installing' | 'done' | 'error';
+
 export function OnboardingGate({ onClose, onNavigateToApp }: Props) {
   const [step, setStep] = useState(0);
   const [selected, setSelected] = useState<RuntimeId | null>(null);
   const [direction, setDirection] = useState<'next' | 'back'>('next');
+  const [installState, setInstallState] = useState<InstallState>('idle');
+  const [installLog, setInstallLog] = useState('');
+  const logRef = useRef<HTMLPreElement>(null);
+
+  const runInstall = useCallback(async () => {
+    setInstallState('installing');
+    setInstallLog('');
+    try {
+      await selfUpdate((text) => {
+        setInstallLog((prev) => prev + text);
+        setTimeout(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, 10);
+      });
+      setInstallState('done');
+    } catch {
+      setInstallState('error');
+    }
+  }, []);
 
   const go = useCallback((next: number) => {
     setDirection(next > step ? 'next' : 'back');
@@ -350,19 +370,75 @@ export function OnboardingGate({ onClose, onNavigateToApp }: Props) {
             <p style={{ color: 'var(--ly-subtle)', margin: '0 0 36px', fontSize: 16, lineHeight: 1.5 }}>
               Run these commands in your terminal, then open the app.
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ly-subtle)', marginBottom: 8, letterSpacing: '0.03em' }}>Install</div>
-                <CopyPill text="npm install -g lyra-engine" />
-              </div>
-              <div>
-                <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ly-subtle)', marginBottom: 8, letterSpacing: '0.03em' }}>Start</div>
-                <CopyPill text="lyra --start" large />
-              </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              {installState === 'idle' && (
+                <button
+                  onClick={runInstall}
+                  style={{
+                    ...primaryBtn,
+                    padding: '18px 32px',
+                    fontSize: 16,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 10,
+                    width: '100%',
+                    borderRadius: 14,
+                  }}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
+                  </svg>
+                  Install Lyra
+                </button>
+              )}
+
+              {(installState === 'installing' || installState === 'done' || installState === 'error') && (
+                <div style={{
+                  background: '#0d0b09',
+                  borderRadius: 14,
+                  padding: '16px 18px',
+                  position: 'relative',
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                    {installState === 'installing' && (
+                      <svg width="14" height="14" viewBox="0 0 24 24" style={{ animation: 'spin 1s linear infinite', flexShrink: 0 }}>
+                        <circle cx="12" cy="12" r="10" stroke="#666" strokeWidth="2.5" fill="none" />
+                        <path d="M12 2a10 10 0 0 1 10 10" stroke="var(--ly-accent)" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+                      </svg>
+                    )}
+                    {installState === 'done' && <svg width="14" height="14" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#28cd41" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                    {installState === 'error' && <svg width="14" height="14" viewBox="0 0 12 12" fill="none"><path d="M2 2l8 8M10 2l-8 8" stroke="#ff5555" strokeWidth="1.8" strokeLinecap="round" /></svg>}
+                    <span style={{ fontSize: 12, fontWeight: 500, color: installState === 'done' ? '#28cd41' : installState === 'error' ? '#ff5555' : '#888', fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace" }}>
+                      {installState === 'installing' ? 'Installing…' : installState === 'done' ? 'Installed successfully' : 'Installation failed'}
+                    </span>
+                  </div>
+                  {installLog && (
+                    <pre ref={logRef} style={{
+                      margin: 0, fontSize: 11, color: '#888', fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace",
+                      maxHeight: 160, overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all',
+                    }}>{installLog}</pre>
+                  )}
+                </div>
+              )}
+
+              {installState === 'error' && (
+                <div style={{ display: 'flex', gap: 10 }}>
+                  <button onClick={runInstall} style={ghostBtn}>Retry</button>
+                  <CopyPill text="npm install -g lyra-engine" />
+                </div>
+              )}
+
+              {installState !== 'installing' && installState !== 'idle' && (
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--ly-subtle)', marginBottom: 8, letterSpacing: '0.03em' }}>Start</div>
+                  <CopyPill text="lyra --start" large />
+                </div>
+              )}
             </div>
             <div style={{ marginTop: 40, display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-              <button onClick={() => go(1)} style={ghostBtn}>Back</button>
-              <button onClick={onNavigateToApp} style={primaryBtn}>Open Lyra</button>
+              <button onClick={() => go(1)} style={ghostBtn} disabled={installState === 'installing'}>Back</button>
+              <button onClick={onNavigateToApp} style={{ ...primaryBtn, opacity: installState === 'done' ? 1 : 0.5 }} disabled={installState !== 'done'}>Open Lyra</button>
             </div>
           </div>
 
