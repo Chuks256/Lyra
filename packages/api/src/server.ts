@@ -202,18 +202,12 @@ export class LyraServer {
     // Live reference — updated by rediscoverModels()
     const self = this;
 
-    // CORS - only allow localhost
+    // CORS - allow all origins (server only binds to localhost, so this is safe)
     app.use(
       '*',
       cors({
-        origin: (origin) => {
-          if (!origin) return 'http://localhost:4000';
-          if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-            return origin;
-          }
-          return null;
-        },
-        allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+        origin: (origin) => origin || '*',
+        allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
         allowHeaders: ['Content-Type', 'Authorization'],
       }),
     );

@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Suppress Node.js built-in SQLite experimental warning
 process.removeAllListeners('warning');
-process.on('warning', (w) => { if (w.name !== 'ExperimentalWarning' || !String(w.message).includes('SQLite')) process.emitWarning(w.message, w); });
+process.on('warning', (w) => {
+  if (w.name === 'ExperimentalWarning' && String(w.message).includes('SQLite')) return;
+  process.emitWarning(w.message, { type: w.name, code: (w as NodeJS.ErrnoException).code });
+});
 import { Command } from 'commander';
 import { runStop } from './commands/stop.js';
 import { runStatus } from './commands/status.js';

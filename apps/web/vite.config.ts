@@ -37,7 +37,12 @@ export default defineConfig({
         runtimeCaching: [
           {
             // Never cache API calls — always hit the local backend live
-            urlPattern: ({ url }) => url.pathname.startsWith('/v1') || url.pathname === '/health',
+            // Matches both same-origin /v1/* and cross-origin localhost:4000/v1/*
+            urlPattern: ({ url }) =>
+              url.pathname.startsWith('/v1') ||
+              url.pathname === '/health' ||
+              url.hostname === 'localhost' ||
+              url.hostname === '127.0.0.1',
             handler: 'NetworkOnly',
           },
         ],
