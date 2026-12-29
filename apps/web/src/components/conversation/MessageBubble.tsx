@@ -59,6 +59,7 @@ function renderContent(content: string): React.ReactNode {
 export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   const [showTime, setShowTime] = useState(false);
   const isUser = message.role === 'user';
+  const isError = message.isError === true;
   const isEmpty = !message.content && message.streaming;
 
   return (
@@ -76,12 +77,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
       <div
         style={{
           maxWidth: '75%',
-          padding: isUser ? '10px 14px' : '2px 0',
-          background: isUser ? 'var(--bg-tertiary)' : 'transparent',
-          borderRadius: isUser ? 'var(--radius-xl)' : 0,
+          padding: isUser ? '10px 14px' : isError ? '10px 14px' : '2px 0',
+          background: isUser ? 'var(--bg-tertiary)' : isError ? 'rgba(255,59,48,0.08)' : 'transparent',
+          borderRadius: isUser || isError ? 'var(--radius-xl)' : 0,
+          border: isError ? '1px solid rgba(255,59,48,0.25)' : 'none',
           fontSize: 14,
           lineHeight: 1.6,
-          color: 'var(--text-primary)',
+          color: isError ? 'var(--error)' : 'var(--text-primary)',
         }}
       >
         {isEmpty ? (

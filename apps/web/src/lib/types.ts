@@ -15,6 +15,7 @@ export interface Message {
   content: string;
   createdAt: string;
   streaming?: boolean;
+  isError?: boolean;
 }
 
 export interface Conversation {

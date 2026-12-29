@@ -136,6 +136,20 @@ export function useConversation() {
               try {
                 const parsed = JSON.parse(data);
                 const delta = parsed.choices?.[0]?.delta?.content ?? parsed.delta;
+                const streamError = parsed.error;
+                if (streamError) {
+                  const errText = `⚠️ Model error: ${streamError}`;
+                  const conv = useAppStore.getState().conversations.find(c => c.id === conversationId);
+                  if (conv) {
+                    updateConversation({
+                      ...conv,
+                      messages: conv.messages.map(m =>
+                        m.id === assistantMsgId ? { ...m, content: errText, streaming: false, isError: true } : m
+                      ),
+                    });
+                  }
+                  return;
+                }
                 if (delta) {
                   accumulated += delta;
                   const conv = useAppStore.getState().conversations.find(c => c.id === conversationId);
@@ -164,15 +178,18 @@ export function useConversation() {
           });
         }
       } catch (err) {
-        if (err instanceof Error && err.name !== 'AbortError') {
-          setError(err.message);
-        }
+        if (err instanceof Error && err.name === 'AbortError') return;
+        const errText = `⚠️ Model error: ${err instanceof Error ? err.message : String(err)}`;
         if (conversationId) {
           const conv = useAppStore.getState().conversations.find(c => c.id === conversationId);
           if (conv) {
             updateConversation({
               ...conv,
-              messages: conv.messages.filter(m => m.id !== assistantMsgId),
+              messages: conv.messages.map(m =>
+                m.id === assistantMsgId
+                  ? { ...m, content: errText, streaming: false, isError: true }
+                  : m
+              ),
             });
           }
         }

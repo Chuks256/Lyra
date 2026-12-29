@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import type {
   ModelInfo,
   ModelRuntime,
@@ -152,10 +153,29 @@ export class OllamaAdapter implements ModelAdapter {
 
     if (!response.ok || !response.body) {
       let detail = '';
+      let isIncompatible = false;
       try {
         const errBody = await response.json() as { error?: string };
-        if (errBody.error) detail = ` — ${errBody.error}`;
+        if (errBody.error) {
+          detail = ` — ${errBody.error}`;
+          isIncompatible = errBody.error.includes('incompatible') || errBody.error.includes('failed to load model');
+        }
       } catch { /* ignore */ }
+
+      if (isIncompatible) {
+        // Auto-pull the model in the background to fix the incompatibility
+        console.log(`[ollama] model ${request.model} is incompatible — running "ollama pull ${request.model}" to update it...`);
+        await new Promise<void>((resolve) => {
+          const pull = spawn('ollama', ['pull', request.model], { stdio: 'inherit' });
+          pull.on('error', () => resolve());
+          pull.on('close', () => resolve());
+        });
+        console.log(`[ollama] pull complete — retrying ${request.model}...`);
+        // Retry once after pulling
+        yield* this.generateStream(request);
+        return;
+      }
+
       throw new Error(`Ollama request failed: ${response.status} ${response.statusText}${detail}`);
     }
 

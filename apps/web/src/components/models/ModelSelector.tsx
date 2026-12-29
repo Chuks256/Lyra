@@ -71,6 +71,7 @@ export const ModelSelector: React.FC = () => {
   const dropdown = open && (
     <div
       data-dropdown
+      onMouseDown={(e) => e.stopPropagation()}
       style={{
         position: 'fixed',
         bottom: `calc(100vh - ${dropdownPos.top}px)`,
