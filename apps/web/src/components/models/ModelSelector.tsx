@@ -38,13 +38,15 @@ export const ModelSelector: React.FC = () => {
     if (btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect();
       setDropdownPos({
-        // Open upward: bottom of dropdown aligns just above button
         top: rect.top - 8,
         left: rect.left,
-        width: Math.max(rect.width, 240),
+        width: Math.max(rect.width, 260),
       });
     }
     setOpen(true);
+    // Trigger a fresh scan every time the dropdown is opened
+    setRefreshing(true);
+    fetch('/v1/models/refresh').then(() => refetch()).finally(() => setRefreshing(false));
   };
 
   useEffect(() => {
@@ -117,9 +119,34 @@ export const ModelSelector: React.FC = () => {
       </div>
 
       {models.length === 0 ? (
-        <div style={{ padding: '20px 16px', color: 'var(--text-tertiary)', fontSize: 13, textAlign: 'center' }}>
-          No models available.<br />
-          <span style={{ fontSize: 12, opacity: 0.7 }}>Start Ollama or llama.cpp to discover models.</span>
+        <div style={{ padding: '16px', color: 'var(--text-tertiary)', fontSize: 13 }}>
+          {refreshing ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, justifyContent: 'center', padding: '8px 0' }}>
+              <RefreshCw size={13} style={{ animation: 'lyra-spin 0.72s linear infinite' }} />
+              <span>Scanning for models…</span>
+            </div>
+          ) : (
+            <>
+              <div style={{ fontWeight: 500, color: 'var(--text-secondary)', marginBottom: 8 }}>No models found</div>
+              <div style={{ fontSize: 12, lineHeight: 1.6, marginBottom: 12 }}>
+                Make sure Ollama is running and you have pulled a model:
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {[
+                  'ollama serve',
+                  'ollama pull llama3.2',
+                ].map(cmd => (
+                  <code key={cmd} style={{
+                    display: 'block', background: 'var(--bg-hover)',
+                    border: '1px solid var(--border-light)',
+                    borderRadius: 6, padding: '5px 9px',
+                    fontSize: 11, fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace",
+                    color: 'var(--text-secondary)',
+                  }}>{cmd}</code>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       ) : (
         Object.entries(groups).map(([runtime, groupModels]) => (

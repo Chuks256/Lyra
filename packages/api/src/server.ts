@@ -246,7 +246,9 @@ export class LyraServer {
     });
 
     // ---- Models ----
-    app.get('/v1/models', (c) => {
+    app.get('/v1/models', async (c) => {
+      // Always do a live scan so models appear immediately when Ollama/llama.cpp is running
+      await self.rediscoverModels();
       return c.json({ models: self.discoveredModels });
     });
 
