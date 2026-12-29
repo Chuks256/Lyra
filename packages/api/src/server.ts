@@ -584,7 +584,6 @@ export class LyraServer {
       const { content, stream } = parsed.data;
       const now = Date.now();
 
-      console.log(`[chat] model=${conv.model} stream=${stream} msg="${content.slice(0, 80)}"`);
 
       // Add user message
       const userMsg: Message = {
@@ -609,7 +608,6 @@ export class LyraServer {
               if (!closed) { closed = true; controller.close(); }
             };
             try {
-              console.log(`[chat] starting stream → model=${conv.model}`);
               const gen = manager.generateStream({
                 model: conv.model,
                 messages: internalMessages,
@@ -629,7 +627,6 @@ export class LyraServer {
                 });
                 enqueue(`data: ${data}\n\n`);
               }
-              console.log(`[chat] stream done — ${fullContent.length} chars`);
 
               // Save assistant message
               const assistantMsg: Message = {
@@ -666,9 +663,10 @@ export class LyraServer {
                 } catch { /* silent */ }
               }
 
+              console.log(`[model response] model=${conv.model} chars=${fullContent.length}\n${fullContent}`);
               enqueue('data: [DONE]\n\n');
             } catch (err) {
-              console.error(`[chat] stream error:`, err);
+              console.error(`[model error] model=${conv.model}`, err);
               enqueue(`data: ${JSON.stringify({ error: String(err) })}\n\n`);
             } finally {
               close();
@@ -687,12 +685,12 @@ export class LyraServer {
 
       // Non-streaming
       try {
-        console.log(`[chat] non-stream generate → model=${conv.model}`);
         const response = await manager.generate({
           model: conv.model,
           messages: internalMessages,
         });
 
+        console.log(`[model response] model=${conv.model} chars=${response.content.length}\n${response.content}`);
         const assistantMsg: Message = {
           id: uuid(),
           role: 'assistant',
