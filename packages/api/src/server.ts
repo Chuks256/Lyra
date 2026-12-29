@@ -564,6 +564,19 @@ export class LyraServer {
       return c.json({ success: true });
     });
 
+    app.patch('/v1/conversations/:id', async (c) => {
+      const id = c.req.param('id');
+      const conv = storage.getConversation(id);
+      if (!conv) return errorResponse('not_found', `Conversation not found: ${id}`, 404);
+      let body: { model?: string; title?: string };
+      try { body = await c.req.json(); } catch { return errorResponse('invalid_request', 'Invalid JSON', 400); }
+      if (body.model) conv.model = body.model;
+      if (body.title) conv.title = body.title;
+      conv.updatedAt = Date.now();
+      storage.saveConversation(conv);
+      return c.json(conv);
+    });
+
     app.post('/v1/conversations/:id/messages', async (c) => {
       const id = c.req.param('id');
       const conv = storage.getConversation(id);

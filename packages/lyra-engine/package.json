@@ -1,6 +1,6 @@
 {
   "name": "lyra-engine",
-  "version": "0.1.14",
+  "version": "0.1.15",
   "description": "Lyra — Local-first AI inference engine. Run models & agents entirely on your machine.",
   "bin": {
     "lyra": "dist/cli.cjs"
@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "commander": "^12.1.0",
-    "lyra-engine": "^0.1.14"
+    "lyra-engine": "^0.1.15"
   },
   "keywords": [
     "ai",

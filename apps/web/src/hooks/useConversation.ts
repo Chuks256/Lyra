@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect } from 'react';
-import { createConversation, sendMessage, getConversation } from '../lib/api';
+import { createConversation, sendMessage, getConversation, patchConversation } from '../lib/api';
 import { useAppStore } from '../store/app-store';
 import { normalizeConversation } from '../lib/normalize';
 import type { Message, Conversation } from '../lib/types';
@@ -26,6 +26,17 @@ export function useConversation() {
 
   const currentConversation = conversations.find(c => c.id === currentConversationId);
   const messages = currentConversation?.messages ?? localMessages;
+
+  // When the user picks a different model while in an existing conversation, update it on the backend
+  useEffect(() => {
+    if (!currentConversationId || !selectedModel) return;
+    const conv = conversations.find(c => c.id === currentConversationId);
+    if (!conv || conv.model === selectedModel) return;
+    patchConversation(currentConversationId, { model: selectedModel })
+      .then(updated => updateConversation({ ...conv, model: updated.model }))
+      .catch(() => {});
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedModel, currentConversationId]);
 
   // Load full conversation (with messages) from backend when switching to an existing one
   useEffect(() => {

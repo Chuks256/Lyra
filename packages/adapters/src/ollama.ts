@@ -151,7 +151,12 @@ export class OllamaAdapter implements ModelAdapter {
     }
 
     if (!response.ok || !response.body) {
-      throw new Error(`Ollama request failed: ${response.status} ${response.statusText}`);
+      let detail = '';
+      try {
+        const errBody = await response.json() as { error?: string };
+        if (errBody.error) detail = ` — ${errBody.error}`;
+      } catch { /* ignore */ }
+      throw new Error(`Ollama request failed: ${response.status} ${response.statusText}${detail}`);
     }
 
     const reader = response.body.getReader();

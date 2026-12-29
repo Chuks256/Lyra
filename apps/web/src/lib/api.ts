@@ -70,6 +70,13 @@ export async function deleteConversation(id: string): Promise<void> {
   await request(`/v1/conversations/${id}`, { method: 'DELETE' });
 }
 
+export async function patchConversation(id: string, patch: { model?: string; title?: string }): Promise<Conversation> {
+  return request(`/v1/conversations/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
 export async function sendMessage(
   conversationId: string,
   content: string,

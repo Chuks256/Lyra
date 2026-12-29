@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import path from 'node:path';
 import url from 'node:url';
 import fs from 'node:fs';
@@ -104,12 +104,59 @@ function startPwaWatcher(appUrl: string): () => void {
   return () => { stopped = true; };
 }
 
+function isCommandInstalled(cmd: string): boolean {
+  try {
+    execFileSync(process.platform === 'win32' ? 'where' : 'which', [cmd], { stdio: 'ignore' });
+    return true;
+  } catch { return false; }
+}
+
+async function ensureOllama(): Promise<void> {
+  // 1. Already running?
+  try {
+    const res = await fetch('http://localhost:11434/api/version', { signal: AbortSignal.timeout(2000) });
+    if (res.ok) {
+      console.log('  ◆ Ollama  → already running');
+      return;
+    }
+  } catch { /* not running */ }
+
+  // 2. Not installed?
+  if (!isCommandInstalled('ollama')) {
+    console.log('  ⚠ Ollama  → not installed (get it at https://ollama.com)');
+    return;
+  }
+
+  // 3. Installed but not running — start it
+  console.log('  ◆ Ollama  → starting...');
+  const child = spawn('ollama', ['serve'], { detached: true, stdio: 'ignore' });
+  child.on('error', () => {});
+  child.unref();
+
+  // Wait up to 20s for Ollama to become ready
+  for (let i = 0; i < 40; i++) {
+    await new Promise(r => setTimeout(r, 500));
+    try {
+      const ping = await fetch('http://localhost:11434/api/version', { signal: AbortSignal.timeout(1000) });
+      if (ping.ok) {
+        const data = await ping.json() as { version?: string };
+        console.log(`  ◆ Ollama  → ready (v${data.version ?? '?'})`);
+        return;
+      }
+    } catch { /* still starting */ }
+  }
+  console.log('  ⚠ Ollama  → taking longer than expected, continuing anyway...');
+}
+
 export async function runDev(options: { port?: string; host?: string; webPort?: string }): Promise<void> {
   const apiPort = options.port ? parseInt(options.port, 10) : 4000;
   const host = options.host ?? '127.0.0.1';
   const webPort = options.webPort ? parseInt(options.webPort, 10) : 5173;
 
   console.log('\n  Lyra — starting up\n');
+
+  // ── 0. Ensure Ollama is running ───────────────────────────────────
+  await ensureOllama();
 
   // ── 1. Detect frontend mode ───────────────────────────────────────
   const staticWeb = findStaticWeb();
