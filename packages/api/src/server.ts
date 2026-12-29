@@ -584,6 +584,8 @@ export class LyraServer {
       const { content, stream } = parsed.data;
       const now = Date.now();
 
+      console.log(`[chat] model=${conv.model} stream=${stream} msg="${content.slice(0, 80)}"`);
+
       // Add user message
       const userMsg: Message = {
         id: uuid(),
@@ -599,7 +601,15 @@ export class LyraServer {
         const encoder = new TextEncoder();
         const readable = new ReadableStream({
           async start(controller) {
+            let closed = false;
+            const enqueue = (data: string) => {
+              if (!closed) controller.enqueue(encoder.encode(data));
+            };
+            const close = () => {
+              if (!closed) { closed = true; controller.close(); }
+            };
             try {
+              console.log(`[chat] starting stream → model=${conv.model}`);
               const gen = manager.generateStream({
                 model: conv.model,
                 messages: internalMessages,
@@ -617,8 +627,9 @@ export class LyraServer {
                   done: chunk.done,
                   finish_reason: chunk.done ? chunk.finishReason : null,
                 });
-                controller.enqueue(encoder.encode(`data: ${data}\n\n`));
+                enqueue(`data: ${data}\n\n`);
               }
+              console.log(`[chat] stream done — ${fullContent.length} chars`);
 
               // Save assistant message
               const assistantMsg: Message = {
@@ -650,18 +661,17 @@ export class LyraServer {
                     fs.writeFileSync(target, code, 'utf-8');
                   }
                   if (blocks.length > 0) {
-                    controller.enqueue(encoder.encode(`data: ${JSON.stringify({ filesWritten: blocks.map(b => b.filename) })}\n\n`));
+                    enqueue(`data: ${JSON.stringify({ filesWritten: blocks.map(b => b.filename) })}\n\n`);
                   }
                 } catch { /* silent */ }
               }
 
-              controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+              enqueue('data: [DONE]\n\n');
             } catch (err) {
-              controller.enqueue(
-                encoder.encode(`data: ${JSON.stringify({ error: String(err) })}\n\n`),
-              );
+              console.error(`[chat] stream error:`, err);
+              enqueue(`data: ${JSON.stringify({ error: String(err) })}\n\n`);
             } finally {
-              controller.close();
+              close();
             }
           },
         });
@@ -677,6 +687,7 @@ export class LyraServer {
 
       // Non-streaming
       try {
+        console.log(`[chat] non-stream generate → model=${conv.model}`);
         const response = await manager.generate({
           model: conv.model,
           messages: internalMessages,

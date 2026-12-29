@@ -13,7 +13,8 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "commander": "^12.1.0"
+    "commander": "^12.1.0",
+    "lyra-engine": "^0.1.14"
   },
   "keywords": [
     "ai",
