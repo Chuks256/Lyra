@@ -98,7 +98,8 @@ const IOSInstructions: React.FC<{ onDismiss: () => void }> = ({ onDismiss }) => 
 
 /* ── Main install gate ─────────────────────────────── */
 export const InstallGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [installed, setInstalled] = useState(isStandalone);
+  // If already installed (localStorage flag) or running standalone, skip the gate
+  const [installed, setInstalled] = useState(() => isStandalone() || isPWAInstalled());
   const [alreadyInstalled, setAlreadyInstalled] = useState(isPWAInstalled);
   const [promptReady, setPromptReady] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -233,22 +234,23 @@ export const InstallGate: React.FC<{ children: React.ReactNode }> = ({ children 
         }}>
           {alreadyInstalled ? (
             <>
-              <div style={{
-                width: '100%', padding: '15px 24px',
-                borderRadius: 14,
-                background: 'rgba(40,205,65,0.12)',
-                border: '1px solid rgba(40,205,65,0.3)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-                fontSize: 16, fontWeight: 600, color: '#28cd41',
-                letterSpacing: '-0.01em',
-              }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-                Already Installed
-              </div>
+              <button
+                onClick={() => setInstalled(true)}
+                style={{
+                  width: '100%', padding: '15px 24px',
+                  borderRadius: 14,
+                  background: '#0a84ff',
+                  border: 'none', cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+                  fontSize: 16, fontWeight: 600, color: '#fff',
+                  letterSpacing: '-0.01em',
+                  boxShadow: '0 4px 20px rgba(10,132,255,0.35)',
+                }}
+              >
+                Open Lyra
+              </button>
               <p style={{ marginTop: 12, textAlign: 'center', fontSize: 12, color: '#5c5450', lineHeight: 1.5 }}>
-                Open Lyra from your home screen or app launcher
+                Or launch from your home screen / app launcher
               </p>
             </>
           ) : (
