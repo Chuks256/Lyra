@@ -30,9 +30,6 @@ function isIOS() {
   return /iphone|ipad|ipod/i.test(navigator.userAgent) && !(window as Window & { MSStream?: unknown }).MSStream;
 }
 
-function isSupportedBrowser() {
-  return 'BeforeInstallPromptEvent' in window || 'onbeforeinstallprompt' in window;
-}
 
 /* ── Feature list ──────────────────────────────────── */
 const features = [
@@ -101,7 +98,6 @@ export const InstallGate: React.FC<{ children: React.ReactNode }> = ({ children 
   // If already installed (localStorage flag) or running standalone, skip the gate
   const [installed, setInstalled] = useState(() => isStandalone() || isPWAInstalled());
   const [alreadyInstalled, setAlreadyInstalled] = useState(isPWAInstalled);
-  const [promptReady, setPromptReady] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [showIOS, setShowIOS] = useState(false);
   const deferredPrompt = useRef<BeforeInstallPromptEvent | null>(null);
@@ -120,7 +116,6 @@ export const InstallGate: React.FC<{ children: React.ReactNode }> = ({ children 
     const onPrompt = (e: Event) => {
       e.preventDefault();
       deferredPrompt.current = e as BeforeInstallPromptEvent;
-      setPromptReady(true);
     };
 
     const onInstalled = () => { markInstalled(); setInstalled(true); };
@@ -261,24 +256,25 @@ export const InstallGate: React.FC<{ children: React.ReactNode }> = ({ children 
                 style={{
                   width: '100%', padding: '15px 24px',
                   borderRadius: 14,
-                  background: promptReady || ios ? '#0a84ff' : 'rgba(10,132,255,0.3)',
-                  color: promptReady || ios ? '#fff' : 'rgba(255,255,255,0.5)',
+                  background: '#0a84ff',
+                  color: '#fff',
                   fontSize: 16, fontWeight: 600,
-                  border: 'none', cursor: promptReady || ios ? 'pointer' : 'default',
+                  border: 'none', cursor: installing ? 'default' : 'pointer',
                   display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
                   letterSpacing: '-0.01em',
                   transition: 'transform 0.15s, box-shadow 0.15s',
-                  boxShadow: promptReady || ios ? '0 4px 20px rgba(10,132,255,0.35)' : 'none',
+                  boxShadow: '0 4px 20px rgba(10,132,255,0.35)',
+                  opacity: installing ? 0.7 : 1,
                 }}
                 onMouseEnter={(e) => {
-                  if (promptReady || ios) {
+                  if (!installing) {
                     (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-1px)';
                     (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 6px 24px rgba(10,132,255,0.45)';
                   }
                 }}
                 onMouseLeave={(e) => {
                   (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)';
-                  (e.currentTarget as HTMLButtonElement).style.boxShadow = promptReady || ios ? '0 4px 20px rgba(10,132,255,0.35)' : 'none';
+                  (e.currentTarget as HTMLButtonElement).style.boxShadow = '0 4px 20px rgba(10,132,255,0.35)';
                 }}
               >
                 {installing ? (
@@ -289,19 +285,9 @@ export const InstallGate: React.FC<{ children: React.ReactNode }> = ({ children 
                 {installing ? 'Installing…' : ios ? 'Add to Home Screen' : 'Install Lyra'}
               </button>
 
-              {!promptReady && !ios && (
-                <p style={{ marginTop: 12, textAlign: 'center', fontSize: 12, color: '#5c5450', lineHeight: 1.5 }}>
-                  {isSupportedBrowser()
-                    ? 'Waiting for browser install prompt…'
-                    : 'Open in Chrome or Edge to install Lyra as an app.'}
-                </p>
-              )}
-
-              {promptReady && (
-                <p style={{ marginTop: 12, textAlign: 'center', fontSize: 12, color: '#5c5450' }}>
-                  Installs as a standalone app. No store required
-                </p>
-              )}
+              <p style={{ marginTop: 12, textAlign: 'center', fontSize: 12, color: '#5c5450', lineHeight: 1.5 }}>
+                Installs as a standalone app. No store required.
+              </p>
             </>
           )}
         </div>

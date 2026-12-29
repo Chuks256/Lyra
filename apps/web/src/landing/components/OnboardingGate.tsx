@@ -98,7 +98,15 @@ function InstallModal({ onClose, onDone }: { onClose: () => void; onDone: () => 
   const [status, setStatus] = useState<InstallStatus>('idle');
   const [log, setLog] = useState<string[]>([]);
   const logRef = useRef<HTMLDivElement>(null);
-  const BASE = (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL ?? '';
+  const BASE = (() => {
+    const env = (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL;
+    if (env) return env;
+    if (typeof window !== 'undefined') {
+      const { hostname } = window.location;
+      if (hostname !== 'localhost' && hostname !== '127.0.0.1') return 'http://localhost:4000';
+    }
+    return '';
+  })();
 
   const runInstall = useCallback(async () => {
     setStatus('running');

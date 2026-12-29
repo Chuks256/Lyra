@@ -1,8 +1,19 @@
 import type { ModelInfo, Conversation, Task, Project } from './types';
 
 // In dev, Vite proxies /v1 and /health to localhost:4000.
-// In production (served by the backend), same origin works directly.
-const BASE_URL = import.meta.env.VITE_API_URL ?? '';
+// When running as a PWA installed from a remote origin (e.g. lyra.app), the
+// local Lyra server always listens on localhost:4000, so we must point there.
+function getApiBaseUrl(): string {
+  if (import.meta.env.VITE_API_URL) return import.meta.env.VITE_API_URL as string;
+  if (typeof window !== 'undefined') {
+    const { hostname } = window.location;
+    if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      return 'http://localhost:4000';
+    }
+  }
+  return '';
+}
+const BASE_URL = getApiBaseUrl();
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const res = await fetch(`${BASE_URL}${path}`, {
