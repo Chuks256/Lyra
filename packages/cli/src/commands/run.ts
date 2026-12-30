@@ -148,6 +148,33 @@ async function ensureOllama(): Promise<void> {
   console.log('  ⚠ Ollama  → taking longer than expected, continuing anyway...');
 }
 
+async function pullAllModels(): Promise<void> {
+  // Get list of locally installed models
+  let models: string[] = [];
+  try {
+    const res = await fetch('http://localhost:11434/api/tags', { signal: AbortSignal.timeout(3000) });
+    if (!res.ok) return;
+    const data = await res.json() as { models?: Array<{ name: string }> };
+    models = (data.models ?? []).map(m => m.name);
+  } catch { return; }
+
+  if (models.length === 0) {
+    console.log('  ◆ Models  → none installed yet');
+    return;
+  }
+
+  console.log(`  ◆ Models  → updating ${models.length} model(s)...`);
+  for (const model of models) {
+    console.log(`    · pulling ${model}...`);
+    await new Promise<void>((resolve) => {
+      const pull = spawn('ollama', ['pull', model], { stdio: 'inherit' });
+      pull.on('error', () => resolve());
+      pull.on('close', () => resolve());
+    });
+  }
+  console.log('  ◆ Models  → all up to date');
+}
+
 export async function runDev(options: { port?: string; host?: string; webPort?: string }): Promise<void> {
   const apiPort = options.port ? parseInt(options.port, 10) : 4000;
   const host = options.host ?? '127.0.0.1';
@@ -155,8 +182,9 @@ export async function runDev(options: { port?: string; host?: string; webPort?: 
 
   console.log('\n  Lyra — starting up\n');
 
-  // ── 0. Ensure Ollama is running ───────────────────────────────────
+  // ── 0. Ensure Ollama is running + pull all models ────────────────
   await ensureOllama();
+  await pullAllModels();
 
   // ── 1. Detect frontend mode ───────────────────────────────────────
   const staticWeb = findStaticWeb();
