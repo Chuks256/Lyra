@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Copy, Share2, Check } from 'lucide-react';
 import type { Message } from '../../lib/types';
 import { StreamingMessage } from './StreamingMessage';
 import { LoadingDots } from '../shared/LoadingDots';
@@ -58,9 +59,25 @@ function renderContent(content: string): React.ReactNode {
 
 export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
   const [showTime, setShowTime] = useState(false);
+  const [copied, setCopied] = useState(false);
   const isUser = message.role === 'user';
   const isError = message.isError === true;
   const isEmpty = !message.content && message.streaming;
+  const showActions = !isUser && !message.streaming && !isEmpty && message.content;
+
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(message.content);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleShare = async () => {
+    if (navigator.share) {
+      await navigator.share({ text: message.content }).catch(() => {});
+    } else {
+      await handleCopy();
+    }
+  };
 
   return (
     <div
@@ -95,14 +112,43 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message }) => {
         )}
       </div>
 
-      {showTime && (
-        <span
-          style={{
-            fontSize: 11,
-            color: 'var(--text-tertiary)',
-            marginTop: 4,
-          }}
-        >
+      {showActions && showTime && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
+          <button
+            onClick={handleCopy}
+            title={copied ? 'Copied!' : 'Copy response'}
+            style={{
+              display: 'flex', alignItems: 'center', gap: 4,
+              padding: '3px 8px', borderRadius: 6, fontSize: 11,
+              color: copied ? 'var(--success)' : 'var(--text-tertiary)',
+              background: 'var(--bg-secondary)', border: '1px solid var(--border-light)',
+              cursor: 'pointer', transition: 'color 0.15s',
+            }}
+          >
+            {copied ? <Check size={11} /> : <Copy size={11} />}
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+          <button
+            onClick={handleShare}
+            title="Share response"
+            style={{
+              display: 'flex', alignItems: 'center', gap: 4,
+              padding: '3px 8px', borderRadius: 6, fontSize: 11,
+              color: 'var(--text-tertiary)',
+              background: 'var(--bg-secondary)', border: '1px solid var(--border-light)',
+              cursor: 'pointer',
+            }}
+          >
+            <Share2 size={11} />
+            Share
+          </button>
+          <span style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>
+            {formatTime(message.createdAt)}
+          </span>
+        </div>
+      )}
+      {!showActions && showTime && (
+        <span style={{ fontSize: 11, color: 'var(--text-tertiary)', marginTop: 4 }}>
           {formatTime(message.createdAt)}
         </span>
       )}

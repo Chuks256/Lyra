@@ -9,7 +9,7 @@ import { AlertCircle, Code2 } from 'lucide-react';
 
 export const ConversationView: React.FC = () => {
   const { currentConversationId } = useAppStore();
-  const { messages, isStreaming, error, sendMessage, stopStreaming } = useConversation();
+  const { messages, isStreaming, error, sendMessage, stopStreaming, webSearchEnabled, setWebSearchEnabled } = useConversation();
 
   const [composerValue, setComposerValue] = useState('');
   const [codePanelOpen, setCodePanelOpen] = useState(false);
@@ -80,6 +80,8 @@ export const ConversationView: React.FC = () => {
           onStop={stopStreaming}
           initialValue={composerValue}
           onValueChange={setComposerValue}
+          webSearchEnabled={webSearchEnabled}
+          onWebSearchToggle={() => setWebSearchEnabled(v => !v)}
         />
       </div>
 

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, type KeyboardEvent } from 'react';
-import { ArrowUp, Square, Mic, MicOff } from 'lucide-react';
+import { ArrowUp, Square, Mic, MicOff, Globe } from 'lucide-react';
 import { ModelSelector } from '../models/ModelSelector';
 
 interface ComposerProps {
@@ -10,6 +10,8 @@ interface ComposerProps {
   placeholder?: string;
   initialValue?: string;
   onValueChange?: (v: string) => void;
+  webSearchEnabled?: boolean;
+  onWebSearchToggle?: () => void;
 }
 
 interface ISpeechRecognition extends EventTarget {
@@ -39,6 +41,8 @@ export const Composer: React.FC<ComposerProps> = ({
   placeholder = 'What would you like to work on?',
   initialValue,
   onValueChange,
+  webSearchEnabled,
+  onWebSearchToggle,
 }) => {
   const [value, setValue] = useState(initialValue ?? '');
   const [listening, setListening] = useState(false);
@@ -337,6 +341,24 @@ export const Composer: React.FC<ComposerProps> = ({
 
           {/* Bottom bar */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, padding: '0 12px 10px', position: 'relative', zIndex: 1 }}>
+            {onWebSearchToggle && (
+              <button
+                onClick={onWebSearchToggle}
+                title={webSearchEnabled ? 'Web search on — click to disable' : 'Enable web search'}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: 4,
+                  padding: '3px 8px', borderRadius: 6, fontSize: 11, fontWeight: 500,
+                  color: webSearchEnabled ? '#0a84ff' : 'var(--text-tertiary)',
+                  background: webSearchEnabled ? 'rgba(10,132,255,0.1)' : 'var(--bg-tertiary)',
+                  border: webSearchEnabled ? '1px solid rgba(10,132,255,0.35)' : '1px solid var(--border)',
+                  cursor: 'pointer', transition: 'all 0.15s', flexShrink: 0,
+                }}
+              >
+                <Globe size={12} />
+                Web
+              </button>
+            )}
+
             {sttSupported && (
               <button
                 onClick={toggleListening}

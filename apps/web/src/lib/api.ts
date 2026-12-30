@@ -81,11 +81,14 @@ export async function sendMessage(
   conversationId: string,
   content: string,
   stream = true,
+  signal?: AbortSignal,
+  webSearch = false,
 ): Promise<Response> {
   const res = await fetch(`${BASE_URL}/v1/conversations/${conversationId}/messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content, stream }),
+    body: JSON.stringify({ content, stream, webSearch }),
+    signal,
   });
   if (!res.ok) {
     const text = await res.text().catch(() => 'Unknown error');

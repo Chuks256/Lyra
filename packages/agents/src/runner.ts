@@ -137,7 +137,7 @@ export class AgentRunner extends EventEmitter {
         read: true,
         write: false,
         execute: false,
-        network: false,
+        network: true,
         workspaceOnly: true,
       },
       process.cwd(),

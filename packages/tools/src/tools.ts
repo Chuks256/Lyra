@@ -259,6 +259,108 @@ export const httpGetTool: RegisteredTool = {
   },
 };
 
+interface DuckDuckGoResult {
+  AbstractText?: string;
+  AbstractURL?: string;
+  AbstractSource?: string;
+  RelatedTopics?: Array<{ Text?: string; FirstURL?: string }>;
+  Answer?: string;
+  AnswerType?: string;
+}
+
+export const webSearchTool: RegisteredTool = {
+  definition: {
+    name: 'web-search',
+    description: 'Search the web using DuckDuckGo and return relevant results',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Search query' },
+        maxResults: { type: 'number', description: 'Maximum number of results to return (default: 5)' },
+      },
+      required: ['query'],
+    },
+  },
+  async handler(args, permissions: ToolPermission): Promise<ToolResult> {
+    if (!permissions.network) {
+      return { success: false, output: '', error: 'Network permission denied' };
+    }
+
+    const query = args['query'] as string;
+    const maxResults = Math.min((args['maxResults'] as number) ?? 5, 10);
+    const encoded = encodeURIComponent(query);
+
+    try {
+      const res = await fetch(
+        `https://api.duckduckgo.com/?q=${encoded}&format=json&no_html=1&skip_disambig=1`,
+        { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'Lyra/1.0' } }
+      );
+      if (!res.ok) return { success: false, output: '', error: `Search failed: HTTP ${res.status}` };
+
+      const data = (await res.json()) as DuckDuckGoResult;
+      const lines: string[] = [];
+
+      if (data.Answer) {
+        lines.push(`Answer: ${data.Answer}`);
+      }
+      if (data.AbstractText) {
+        lines.push(`Summary: ${data.AbstractText}`);
+        if (data.AbstractURL) lines.push(`Source: ${data.AbstractURL}`);
+      }
+
+      const topics = (data.RelatedTopics ?? []).slice(0, maxResults);
+      for (const topic of topics) {
+        if (topic.Text) {
+          lines.push(`- ${topic.Text}${topic.FirstURL ? ` (${topic.FirstURL})` : ''}`);
+        }
+      }
+
+      if (lines.length === 0) {
+        return { success: true, output: `No results found for: ${query}` };
+      }
+
+      return { success: true, output: lines.join('\n') };
+    } catch (err) {
+      return { success: false, output: '', error: `Search failed: ${(err as Error).message}` };
+    }
+  },
+};
+
+export const webFetchTool: RegisteredTool = {
+  definition: {
+    name: 'web-fetch',
+    description: 'Fetch a web page and return its readable text content',
+    parameters: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'URL to fetch' },
+      },
+      required: ['url'],
+    },
+  },
+  async handler(args, permissions: ToolPermission): Promise<ToolResult> {
+    if (!permissions.network) {
+      return { success: false, output: '', error: 'Network permission denied' };
+    }
+
+    const url = args['url'] as string;
+    try {
+      // Use Jina reader to extract clean text from any URL
+      const readerUrl = `https://r.jina.ai/${url}`;
+      const res = await fetch(readerUrl, {
+        signal: AbortSignal.timeout(15000),
+        headers: { 'User-Agent': 'Lyra/1.0', Accept: 'text/plain' },
+      });
+      if (!res.ok) return { success: false, output: '', error: `Fetch failed: HTTP ${res.status}` };
+      const text = await res.text();
+      // Truncate to ~4000 chars to keep context manageable
+      return { success: true, output: text.slice(0, 4000) + (text.length > 4000 ? '\n[truncated]' : '') };
+    } catch (err) {
+      return { success: false, output: '', error: `Fetch failed: ${(err as Error).message}` };
+    }
+  },
+};
+
 export const shellTool: RegisteredTool = {
   definition: {
     name: 'shell',

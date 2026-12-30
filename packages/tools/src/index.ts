@@ -10,6 +10,8 @@ import {
   writeFileTool,
   httpGetTool,
   shellTool,
+  webSearchTool,
+  webFetchTool,
 } from './tools.js';
 
 export function createDefaultRegistry(): ToolRegistry {
@@ -20,5 +22,7 @@ export function createDefaultRegistry(): ToolRegistry {
   registry.register(writeFileTool);
   registry.register(httpGetTool);
   registry.register(shellTool);
+  registry.register(webSearchTool);
+  registry.register(webFetchTool);
   return registry;
 }

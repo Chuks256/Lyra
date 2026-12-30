@@ -50,6 +50,7 @@ const CreateConversationSchema = z.object({
 const SendMessageSchema = z.object({
   content: z.string(),
   stream: z.boolean().optional(),
+  webSearch: z.boolean().optional(),
 });
 
 const CreateTaskSchema = z.object({
@@ -594,9 +595,37 @@ export class LyraServer {
         return errorResponse('invalid_request', parsed.error.message, 400);
       }
 
-      const { content, stream } = parsed.data;
+      const { content, stream, webSearch } = parsed.data;
       const now = Date.now();
 
+      // ── Web search RAG ───────────────────────────────────────────────
+      let searchContext = '';
+      if (webSearch) {
+        try {
+          const encoded = encodeURIComponent(content);
+          const res = await fetch(
+            `https://api.duckduckgo.com/?q=${encoded}&format=json&no_html=1&skip_disambig=1`,
+            { signal: AbortSignal.timeout(6000), headers: { 'User-Agent': 'Lyra/1.0' } }
+          );
+          if (res.ok) {
+            const data = await res.json() as {
+              AbstractText?: string; AbstractURL?: string; Answer?: string;
+              RelatedTopics?: Array<{ Text?: string; FirstURL?: string }>;
+            };
+            const parts: string[] = [];
+            if (data.Answer) parts.push(`Direct answer: ${data.Answer}`);
+            if (data.AbstractText) {
+              parts.push(`Summary: ${data.AbstractText}`);
+              if (data.AbstractURL) parts.push(`Source: ${data.AbstractURL}`);
+            }
+            const topics = (data.RelatedTopics ?? []).slice(0, 4);
+            for (const t of topics) {
+              if (t.Text) parts.push(`- ${t.Text}`);
+            }
+            if (parts.length > 0) searchContext = parts.join('\n');
+          }
+        } catch { /* search failure is non-fatal */ }
+      }
 
       // Add user message
       const userMsg: Message = {
@@ -607,7 +636,18 @@ export class LyraServer {
       };
       conv.messages.push(userMsg);
 
-      const internalMessages: Message[] = conv.messages.map((m) => ({ ...m }));
+      let internalMessages: Message[] = conv.messages.map((m) => ({ ...m }));
+
+      // Prepend search context as a system message if available
+      if (searchContext) {
+        const ctxMsg: Message = {
+          id: uuid(),
+          role: 'system',
+          content: `Web search results for the user's question:\n\n${searchContext}\n\nUse the above information to answer accurately. If the results are not relevant, rely on your training knowledge.`,
+          timestamp: now,
+        };
+        internalMessages = [ctxMsg, ...internalMessages];
+      }
 
       if (stream) {
         const encoder = new TextEncoder();

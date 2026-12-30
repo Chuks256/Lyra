@@ -22,6 +22,7 @@ export function useConversation() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const currentConversation = conversations.find(c => c.id === currentConversationId);
@@ -104,7 +105,7 @@ export function useConversation() {
         setIsStreaming(true);
         abortControllerRef.current = new AbortController();
 
-        const response = await sendMessage(conversationId, content, true);
+        const response = await sendMessage(conversationId, content, true, abortControllerRef.current.signal, webSearchEnabled);
         const reader = response.body!.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
@@ -216,6 +217,8 @@ export function useConversation() {
     isStreaming,
     isLoadingHistory,
     error,
+    webSearchEnabled,
+    setWebSearchEnabled,
     sendMessage: sendMsg,
     stopStreaming,
     startNewConversation,
